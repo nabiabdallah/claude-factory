@@ -5,7 +5,8 @@ set -euo pipefail
 
 if [[ $# -eq 0 ]]; then
   set -- README.md SECURITY.md docs/*.md docs/factory-adr/*.md plugins/java-pipeline/README.md \
-    plugins/java-pipeline/CHANGELOG.md parents/factory-parent/CHANGELOG.md
+    plugins/java-pipeline/CHANGELOG.md parents/factory-parent/CHANGELOG.md plugins/web-pipeline/README.md \
+    plugins/web-pipeline/CHANGELOG.md
 fi
 python3 -I - "$@" <<'PY'
 import os, re, sys

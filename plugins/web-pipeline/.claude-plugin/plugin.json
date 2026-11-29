@@ -1,0 +1,17 @@
+{
+  "name": "web-pipeline",
+  "displayName": "Web Pipeline",
+  "version": "0.1.0",
+  "description": "Agentic pipeline for React + TypeScript + Vite single-page apps: architect, test-writer, code-reviewer and accessibility-reviewer agents; intake, new-feature, write-adr and new-project skills; format and verify-gate hooks",
+  "author": {
+    "name": "Noel Abi Abdallah"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "react",
+    "typescript",
+    "vite",
+    "accessibility",
+    "tdd"
+  ]
+}

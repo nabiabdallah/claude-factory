@@ -4,8 +4,8 @@ Personal software factory: a Claude Code plugin marketplace whose plugins implem
 agentic coding pipeline, plus the templates that new projects are created from.
 
 New here? [docs/ONBOARDING.md](docs/ONBOARDING.md) goes from an empty machine to a deployed change.
-Status and next steps: [docs/ROADMAP.md](docs/ROADMAP.md). Changes: [plugin](plugins/java-pipeline/CHANGELOG.md),
-[factory-parent](parents/factory-parent/CHANGELOG.md).
+Status and next steps: [docs/ROADMAP.md](docs/ROADMAP.md). Changes: [java-pipeline](plugins/java-pipeline/CHANGELOG.md),
+[web-pipeline](plugins/web-pipeline/CHANGELOG.md), [factory-parent](parents/factory-parent/CHANGELOG.md).
 
 ## Layout
 
@@ -22,6 +22,11 @@ claude-factory/
 │   └── templates/                       what /java-pipeline:new-project copies
 │       ├── skeleton/                    default: empty hexagonal service
 │       └── payments-example/            the original payments starter, as a worked example
+├── plugins/web-pipeline/               React + TypeScript + Vite single-page apps (ADR 0035; tag web-pipeline-vX.Y.Z)
+│   ├── agents/                          architect-reviewer, test-writer, code-reviewer, accessibility-reviewer
+│   ├── skills/                          intake, new-feature, write-adr, new-project
+│   ├── hooks/                           hooks.json, format-web.sh (Prettier), verify-gate.sh (npm run verify)
+│   └── templates/skeleton/              what /web-pipeline:new-project copies
 ├── parents/factory-parent/             shared Maven build every service inherits (GitHub Packages)
 ├── cluster/                            the cluster: VM bootstrap (k3s, Flux) and each service's registration
 ├── docs/ONBOARDING.md                   empty machine → deployed change
@@ -73,6 +78,11 @@ Agents are available as `java-pipeline:architect-reviewer`, `java-pipeline:test-
 Stop runs `./mvnw verify` when Java/POM files changed and blocks finishing while it's red
 (gives up after 3 attempts). Both hooks do nothing outside Maven projects.
 
+For a web UI: `claude plugin install web-pipeline@claude-factory`, then `/web-pipeline:new-project customer-portal`
+(needs Node and npm), `/web-pipeline:intake <idea>` and `/web-pipeline:new-feature <spec>`. Its agents add an
+`accessibility-reviewer`; its hooks format with Prettier and gate on `npm run verify`, only in projects whose
+`package.json` has a `verify` script. Its agents carry no domain rules: the project's `CLAUDE.md` and ADRs do.
+
 ## Shared build: factory-parent
 
 Services inherit `io.github.nabiabdallah.factory:factory-parent`, published to GitHub Packages in
@@ -117,7 +127,7 @@ not lower it). A service that misses either fails on the upgrade PR: add tests o
 
 ## Releases
 
-Both components use semver tags and a Keep a Changelog file; `ci/check-release-notes.sh` fails any PR whose
+Every component uses semver tags and a Keep a Changelog file; `ci/check-release-notes.sh` fails any PR whose
 version and newest changelog section disagree (ADR 0015). Tags are never moved or reused.
 
 - **java-pipeline:** bump `version` in `plugins/java-pipeline/.claude-plugin/plugin.json` and add its section to
@@ -126,6 +136,7 @@ version and newest changelog section disagree (ADR 0015). Tags are never moved o
   `release-plugin.yml` checks the tag and creates the GitHub Release from the changelog section. New projects pin the tag (`ref` in their
   `.claude/settings.json`); existing ones move by bumping it. With the local directory marketplace, edits take
   effect at the next session or `/reload-plugins`.
+- **web-pipeline:** the same, with `plugins/web-pipeline/` and the tag `web-pipeline-vX.Y.Z`.
 - **factory-parent:** bump `<version>` in `parents/factory-parent/pom.xml`, update the templates'
   `<parent><version>`, add the section to `parents/factory-parent/CHANGELOG.md`. After the merge,
   `release-tag.yml` creates the tag `factory-parent-vX.Y.Z`; `publish-parent.yml` checks the tag and the changelog

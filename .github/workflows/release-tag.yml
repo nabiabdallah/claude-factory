@@ -1,6 +1,6 @@
 name: Release tag
 
-# Tags a merged version bump (factory ADR 0026): when plugin.json or factory-parent's pom.xml changes on main and
+# Tags a merged version bump (factory ADR 0026): when a plugin's plugin.json or factory-parent's pom.xml changes on main and
 # <component>-v<version> doesn't exist yet, the tag is created on the merged commit. release-plugin.yml and
 # publish-parent.yml then run as for a tag pushed by hand. The tag is created with the factory App's token,
 # because a tag pushed with GITHUB_TOKEN starts no workflow. Run it by hand to retry.
@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - plugins/java-pipeline/.claude-plugin/plugin.json
+      - plugins/web-pipeline/.claude-plugin/plugin.json
       - parents/factory-parent/pom.xml
   workflow_dispatch:
 

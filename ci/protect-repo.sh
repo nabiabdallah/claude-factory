@@ -38,7 +38,7 @@ main_ruleset="$(jq -n --argjson checks "$checks" --argjson app "$github_actions"
       required_status_checks: [$checks[] | {context: ., integration_id: $app}]}}
   ]}')"
 
-release_tags='["refs/tags/java-pipeline-v*", "refs/tags/factory-parent-v*"]'
+release_tags='["refs/tags/java-pipeline-v*", "refs/tags/factory-parent-v*", "refs/tags/web-pipeline-v*"]'
 
 # Projects pin these tags (ADR 0015): they may be created, never moved or deleted, and nobody bypasses that.
 tag_ruleset="$(jq -n --argjson tags "$release_tags" '{

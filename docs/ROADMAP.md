@@ -68,8 +68,8 @@ while C1 waits for its VM; C1's acceptance comes first once the VM exists. Nothi
 |---|---|---|
 | F0 ✅ | Runner reads the plugin, verify command and protected paths from the project | Done: java-pipeline 0.23.0. `.github/factory.conf`, read from the base commit; Java services need none. `ci/test-factory-run.sh` covers a non-Maven project |
 | F1 ✅ | `web-pipeline` skeleton template (React, TypeScript, Vite) and its CI | Done 2026-11-17, PR #49: factory job `web-template` green (npm ci from the lockfile, `npm run verify` with 16 tests, audit, image run as uid 101, Trivy scan); the template has its own `verify` workflow. Two amendments to ADR 0035: the audit gates runtime dependencies only (picomatch GHSA-fc5q-39xc-vjpf has no fix), and the image runs `apk upgrade` on the pinned base (the newest stable nginx base carried 13 fixed Alpine CVEs). ESLint stays on 9 and TypeScript on 6.0 until `eslint-plugin-jsx-a11y` and `typescript-eslint` support the newer majors. Third amendment (2026-11-29): the image moved to the official `nginx` base made unprivileged in the Dockerfile, because `nginx-unprivileged` hadn't shipped the 1.30.7 security fixes and the scan blocked every factory PR; Dependabot's `docker` ecosystem now updates that base weekly |
-| F2 (waits for the owner) | Plugin: agents, `new-project`, `new-feature`, `intake`, hooks | The plan recommends A5 first, so the web agents don't copy the banking checks; A5 is deferred (ADR 0029). The owner decides the order |
-| F3 | Deploy: nginx image, overlays, deploy gate, CSP | kubeconform and `test-check-deploy.sh` pass on a generated UI project |
+| F2 ✅ | Plugin: agents, `new-project`, `new-feature`, `intake`, hooks | Done: web-pipeline 0.1.0. The owner chose F2 before A5 (2026-11-29, ADR 0035 amendment): the web agents carry no domain rules, the project's `CLAUDE.md` does. Four agents (with an `accessibility-reviewer`), four skills, Prettier and `npm run verify` hooks. Factory job `web-template` validates the plugins and runs `ci/test-web-pipeline.sh` (new-project on a fresh project, the Stop gate, the format hook); release tooling and the tag rulesets know `web-pipeline-v*`. The unattended runner in web projects comes with F6 |
+| F3 (next) | Deploy: nginx image, overlays, deploy gate, CSP | kubeconform and `test-check-deploy.sh` pass on a generated UI project |
 | F4 | Contract: OpenAPI from the Java template, generated client, drift check | A changed endpoint in the service fails the UI build until the client is regenerated |
 | F5 | `add-oidc-login` skill | Login flow tested against a local stand-in issuer |
 | F6 | Acceptance | A real `factory:spec` → `factory:build` run on a fresh UI repo ends in a merged PR |
@@ -101,6 +101,10 @@ there. Use the owner's machine for steps that change the templates or factory-pa
   EUR/USDT, Nvidia, SPY, all from Binance's keyless API) were built by the factory and merged (PRs #5, #11). Next
   for it: C1. Review follow-ups from PR #11: spec 0002 criterion 11 says failure logs carry the asset id, the code
   (like spot) logs provider and status only; the context test doesn't check both poll tasks are registered.
+- **After F2 merges: re-apply the tag rulesets** with `ci/protect-repo.sh` (factory mode, as for ADR 0036), so
+  `web-pipeline-v*` tags get the same protection as the others: never moved or deleted, created only by the App
+  and admins. Merging F2 tags `web-pipeline-v0.1.0` by itself (`release-tag.yml`); until the rulesets are applied,
+  that tag is unprotected.
 - **C1 step 3: create the VM and the status token**, following [CLUSTER.md](CLUSTER.md) §1 and §2 (about 20
   minutes). A session can't: it has no Oracle login, and GitHub only issues the token in your browser. Then say
   so, and a session runs the acceptance (step 4).
