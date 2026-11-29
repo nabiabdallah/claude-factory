@@ -4,6 +4,16 @@ All notable changes to the shared Maven build, newest first ([Keep a Changelog](
 [semver](https://semver.org/)). Each version is tagged `factory-parent-vX.Y.Z`; the tag publishes it to GitHub
 Packages. Services get it through a Dependabot PR. Decisions are in `docs/factory-adr/`.
 
+## [2.2.0] - 2026-11-29
+
+- Spring Boot 4.2.0 (from 4.1.2), with Maven 3.10.2 in the wrapper, JaCoCo 0.8.16, Spotless 3.12.0,
+  extra-enforcer-rules 1.13.0 and embedded-postgres 2.2.3 (PR #57).
+- Base image digest updated to the current `java21-debian13:nonroot` build, `sha256:128bd8784635…` (PR #52).
+
+**Upgrading:** a minor Spring Boot release. Boot 4.2 deprecates its Apache Pulsar support and refines
+forwarded-header handling; the templates use neither. A service that depends on either should read the Boot 4.2
+release notes before merging its Dependabot PR.
+
 ## [2.1.1] - 2026-11-13
 
 - Base image digest updated (PR #11): the distroless image with zlib1g `+deb13u1`, which fixes CVE-2026-76844 and
