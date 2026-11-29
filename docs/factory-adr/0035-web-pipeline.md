@@ -48,6 +48,16 @@ The owner approved the plan with all seven recommendations on 2026-11-15, and sa
   (and, from F3, the signature) records what ships. Rejected: ignoring the CVEs with an expiry until upstream
   rebuilds, and a self-built base (left to F3).
 
+- **Official nginx base (amendment, 2026-11-29, owner's choice):** the web image is built on the official
+  `nginx:<stable>-alpine` image, pinned by digest, and made unprivileged in the Dockerfile: no `user` directive,
+  the pid file in `/tmp`, `/var/cache/nginx` owned by uid 101, `USER 101`. It still listens on 8080 and runs as
+  101. The reason: nginx published fixes for 7 CVEs (4 critical) in 1.30.7 and 1.31.9, and `nginx-unprivileged`
+  had shipped neither by 2026-11-29, while the official image was at 1.30.8. Its nginx comes from nginx.org's
+  package repository, so `apk upgrade` can't fix that, and the scan blocked every factory PR. Dependabot's
+  `docker` ecosystem now updates the tag and digest weekly, so a stale base becomes a PR, not a red CI. Rejected:
+  ignoring the CVEs with an expiry until `nginx-unprivileged` catches up (rejected on 2026-11-17 as well), and
+  leaving CI red until then.
+
 ## Alternatives considered
 The plan lists one per choice (Next.js or Vue; a monorepo; a static host; MUI; a backend-for-frontend; hand-written
 fetch calls; end-to-end tests against the real service). For the runner:
