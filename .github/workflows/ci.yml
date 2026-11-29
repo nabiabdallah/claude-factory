@@ -417,14 +417,14 @@ jobs:
           ci/test-check-deploy.sh "$p"
 
       # Built and run the way the cluster runs it (deploy/k8s/base): uid 101, read-only root filesystem, writable
-      # /tmp and /var/cache/nginx only, no capabilities. It serves the app, also on a path only the router knows,
+      # /tmp and /var/cache/nginx only (world-writable, as an emptyDir is), no capabilities. It serves the app, also on a path only the router knows,
       # answers the probes, and sends the security headers (factory ADR 0035, step F3) on every kind of answer.
       - name: Build the image and run it as the cluster does (read-only, unprivileged, headers)
         run: |
           docker build -t web-skeleton:ci .
           docker save -o "$RUNNER_TEMP/web-skeleton.tar" web-skeleton:ci
           docker run -d --name web -p 127.0.0.1:8080:8080 --read-only --cap-drop ALL \
-            --security-opt no-new-privileges --tmpfs /tmp --tmpfs /var/cache/nginx web-skeleton:ci
+            --security-opt no-new-privileges --tmpfs /tmp:mode=1777 --tmpfs /var/cache/nginx:mode=1777 web-skeleton:ci
           for i in $(seq 1 20); do curl -sf http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
           docker logs web
           test "$(docker exec web id -u)" = 101

@@ -20,6 +20,8 @@ spec:
         runAsNonRoot: true
         runAsUser: 101
         runAsGroup: 101
+        # The emptyDirs below belong to nginx's group, whatever the node's default for a new volume.
+        fsGroup: 101
         seccompProfile:
           type: RuntimeDefault
       containers:
