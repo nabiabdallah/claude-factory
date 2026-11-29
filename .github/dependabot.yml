@@ -40,3 +40,13 @@ updates:
       actions-minor-and-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+
+  # The web skeleton's nginx base (ADR 0035). Dependabot moves the tag and the digest together, and opens a PR
+  # when the tag is republished. The factory-parent base is a pom property, so base-image.yml covers that one.
+  - package-ecosystem: "docker"
+    directories:
+      - "/plugins/web-pipeline/templates/skeleton"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "build"
