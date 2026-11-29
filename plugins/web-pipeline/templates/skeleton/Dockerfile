@@ -2,7 +2,7 @@
 # Build dist/ first (`npm ci && npm run build`); the image holds no Node and no sources.
 # The base is pinned to a digest (factory ADR 0009); the version is in the tag for people. It is the official
 # nginx image, made unprivileged below: nginx-unprivileged lagged behind nginx's security releases (ADR 0035).
-FROM nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+FROM nginx:1.31.0-alpine@sha256:2f07d83bf561b506400dc183b1b2003803e39efbd22451f848adaba14d28c7c7
 
 # Alpine's security fixes land before upstream rebuilds the base, so take them at build time (ADR 0035). The image
 # is scanned after every build; drop this once the pinned base is current again.
