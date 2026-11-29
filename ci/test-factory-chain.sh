@@ -15,13 +15,16 @@ bad() { echo "FAIL - $1"; fails=1; }
 r="$work/r"
 for f in .github/scripts/factory-chain.sh .github/scripts/factory-step.sh ci/check-release-notes.sh \
   plugins/java-pipeline/.claude-plugin/plugin.json plugins/java-pipeline/CHANGELOG.md \
-  parents/factory-parent/pom.xml parents/factory-parent/CHANGELOG.md; do
+  parents/factory-parent/pom.xml parents/factory-parent/CHANGELOG.md \
+  plugins/web-pipeline/.claude-plugin/plugin.json plugins/web-pipeline/CHANGELOG.md; do
   mkdir -p "$r/$(dirname "$f")"; cp "$f" "$r/$f"
 done
 mkdir -p "$r/docs"
 queue() { printf '| # | Step | Gap | Done when |\n|---|---|---|---|\n| B3 ✅ | Done | x | x |\n%s\n' "$1" > "$r/docs/ROADMAP.md"; }
 plugin_tag="$(ci/check-release-notes.sh --tags | sed -n 1p)"; parent_tag="$(ci/check-release-notes.sh --tags | sed -n 2p)"
-[[ "$plugin_tag" == java-pipeline-v* && "$parent_tag" == factory-parent-v* ]] && ok "--tags prints both components' tags" || bad "--tags: $plugin_tag $parent_tag"
+web_tag="$(ci/check-release-notes.sh --tags | sed -n 3p)"
+[[ "$plugin_tag" == java-pipeline-v* && "$parent_tag" == factory-parent-v* && "$web_tag" == web-pipeline-v* ]] \
+  && ok "--tags prints every component's tag" || bad "--tags: $plugin_tag $parent_tag $web_tag"
 
 mkdir -p "$work/bin" "$work/gh"
 cat > "$work/bin/gh" <<'SH'
@@ -85,20 +88,23 @@ else ok "a failed GitHub call fails the run and starts nothing"; fi
 
 # --- release
 tagged() { grep -q "git/refs -f ref=refs/tags/$1 -f sha=$sha" "$FAKE_GH/calls"; }
-fresh; printf '%s\n%s\n' "$plugin_tag" "$parent_tag" > "$FAKE_GH/tags"
-if run release && ! grep -q 'git/refs ' "$FAKE_GH/calls"; then ok "release: nothing to tag when both tags exist"; else bad "release, tags exist: $(tail -n 2 "$work/out")"; fi
-fresh; echo "$parent_tag" > "$FAKE_GH/tags"
-if run release && tagged "$plugin_tag" && ! tagged "$parent_tag"; then ok "release: tags the plugin's new version on the merged commit, and only that"
+fresh; printf '%s\n%s\n%s\n' "$plugin_tag" "$parent_tag" "$web_tag" > "$FAKE_GH/tags"
+if run release && ! grep -q 'git/refs ' "$FAKE_GH/calls"; then ok "release: nothing to tag when every tag exists"; else bad "release, tags exist: $(tail -n 2 "$work/out")"; fi
+fresh; printf '%s\n%s\n' "$parent_tag" "$web_tag" > "$FAKE_GH/tags"
+if run release && tagged "$plugin_tag" && ! tagged "$parent_tag" && ! tagged "$web_tag"; then ok "release: tags the plugin's new version on the merged commit, and only that"
 else bad "release, plugin: $(tail -n 2 "$work/out")"; fi
-fresh; echo "$plugin_tag" > "$FAKE_GH/tags"
+fresh; printf '%s\n%s\n' "$plugin_tag" "$web_tag" > "$FAKE_GH/tags"
 if run release && tagged "$parent_tag"; then ok "release: tags factory-parent's new version"; else bad "release, parent: $(tail -n 2 "$work/out")"; fi
+fresh; printf '%s\n%s\n' "$plugin_tag" "$parent_tag" > "$FAKE_GH/tags"
+if run release && tagged "$web_tag" && ! tagged "$plugin_tag"; then ok "release: tags web-pipeline's new version, and only that"
+else bad "release, web: $(tail -n 2 "$work/out")"; fi
 fresh; touch "$FAKE_GH/tags-fail"
 if run release; then bad "release: a failed lookup must not read as 'no tag'"; elif grep -q 'git/refs ' "$FAKE_GH/calls"; then bad "release: tagged after a failed lookup"
 else ok "release: a failed tag lookup fails the run and tags nothing"; fi
 # A version bump without its changelog section is not released.
 fresh; cp "$r/plugins/java-pipeline/.claude-plugin/plugin.json" "$work/plugin.json"
 sed -i 's/^\( *"version": "\).*",$/\199.0.0",/' "$r/plugins/java-pipeline/.claude-plugin/plugin.json"
-echo "$parent_tag" > "$FAKE_GH/tags"
+printf '%s\n%s\n' "$parent_tag" "$web_tag" > "$FAKE_GH/tags"
 if run release; then bad "release: tagged a version without a changelog section"; elif grep -q 'git/refs ' "$FAKE_GH/calls"; then bad "release: created a tag without notes"
 else ok "release: a version without a changelog section is not tagged"; fi
 sed -i 's/^\( *"version": "\).*",$/\11.0.0-SNAPSHOT",/' "$r/plugins/java-pipeline/.claude-plugin/plugin.json"

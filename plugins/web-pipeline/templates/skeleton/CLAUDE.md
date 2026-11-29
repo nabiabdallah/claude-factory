@@ -30,3 +30,16 @@ delete a test to get green; if a rule blocks you, stop and explain.
 - Never put secrets, tokens or personal data in the code, the bundle or the logs. Show a problem's `title` to
   people, never the whole document.
 - Decisions go in `docs/adr/`, specs in `docs/specs/`.
+
+## Pipeline
+
+- `/web-pipeline:intake <idea>` drafts a spec from `docs/specs/_template.md`; `/web-pipeline:new-feature <spec>`
+  builds an approved one: plan, architect review, failing tests, code, `npm run verify`, code and accessibility
+  review.
+- The agents know the web stack, not this product. Rules about the product's domain (what data is sensitive, who
+  may see what, business rules the screens must respect) go in this file or an ADR; the agents apply what is
+  written here and invent none.
+
+## Product rules
+
+- (none yet)

@@ -1,6 +1,6 @@
 {
   "name": "claude-factory",
-  "description": "Personal software factory: agentic coding pipelines for Java services",
+  "description": "Personal software factory: agentic coding pipelines for Java services and web frontends",
   "owner": {
     "name": "Noel Abi Abdallah"
   },
@@ -9,6 +9,11 @@
       "name": "java-pipeline",
       "source": "./plugins/java-pipeline",
       "description": "Spec → plan → architect review → TDD → verify gate → code review for Spring Boot hexagonal services, plus /new-project scaffolding"
+    },
+    {
+      "name": "web-pipeline",
+      "source": "./plugins/web-pipeline",
+      "description": "Spec → plan → architect review → TDD → verify gate → code and accessibility review for React + TypeScript single-page apps, plus /new-project scaffolding"
     }
   ]
 }

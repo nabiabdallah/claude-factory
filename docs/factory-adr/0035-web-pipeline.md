@@ -58,6 +58,21 @@ The owner approved the plan with all seven recommendations on 2026-11-15, and sa
   ignoring the CVEs with an expiry until `nginx-unprivileged` catches up (rejected on 2026-11-17 as well), and
   leaving CI red until then.
 
+- **F2 before A5 (amendment, 2026-11-29, owner's choice):** the plugin's agents, skills and hooks are built now,
+  and A5 (domain rules out of the agents) stays deferred under ADR 0029. The plan's worry was that the web agents
+  would copy java-pipeline's banking checks or diverge from them. They do neither: the web agents carry only the
+  web stack's rules (layering, screen states, browser security, accessibility, build rules), and each says that
+  rules about the product's domain come from the project's `CLAUDE.md` and ADRs. The template's `CLAUDE.md` has a
+  "Product rules" section for them. So A5, when it comes, changes java-pipeline only; the web agents already
+  follow the shape it aims for. Also in F2: a fourth agent, `accessibility-reviewer`, runs beside the
+  code-reviewer in `new-feature`; the hooks act only in a project whose `package.json` has a `verify` script, so
+  both plugins can be enabled in one session; `new-project` pins `web-pipeline-vX.Y.Z` like the Java one, and
+  the release tooling, the tag rulesets in `ci/protect-repo.sh` and `release-plugin.yml` know the new component.
+  Not in F2: `factory-run.sh`, `factory-feature.yml` and `.github/factory.conf` in the web template. The
+  unattended runs need Node in the gate job, and F6 adds them with the run that proves them.
+  Rejected: A5 first (it is deferred, and nothing in the web agents depends on it), and copying the Java agents
+  with the banking checks removed (they would still be written for a backend).
+
 ## Alternatives considered
 The plan lists one per choice (Next.js or Vue; a monorepo; a static host; MUI; a backend-for-frontend; hand-written
 fetch calls; end-to-end tests against the real service). For the runner:
