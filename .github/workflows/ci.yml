@@ -386,6 +386,22 @@ jobs:
       - name: Advisories in the dev tooling (reported, not a gate)
         run: npm audit --audit-level=high || echo "::warning::npm audit reports high advisories in the dev tooling (see above)"
 
+      # The plugin (step F2): the marketplace and both plugins load in the Claude Code version the factory pins.
+      - name: Plugin and marketplace manifests validate
+        working-directory: .
+        run: |
+          version="$(sed -n 's/^claude_code_version=//p' plugins/java-pipeline/templates/skeleton/.github/scripts/factory-run.sh)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no pinned Claude Code version"; exit 1; }
+          npm install --global --no-fund --no-audit "@anthropic-ai/claude-code@$version"
+          claude plugin validate .
+          claude plugin validate plugins/web-pipeline
+          claude plugin validate plugins/java-pipeline
+
+      # new-project on a fresh project (named, pinned, built, committed), the Stop gate and the format hook.
+      - name: Smoke-test new-project and the hooks
+        working-directory: .
+        run: ci/test-web-pipeline.sh "$RUNNER_TEMP/projects"
+
       - name: Build the image (unprivileged nginx serving dist/)
         run: |
           docker build -t web-skeleton:ci .

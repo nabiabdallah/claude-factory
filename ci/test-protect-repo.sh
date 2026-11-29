@@ -110,13 +110,13 @@ check "service: required checks verify + manifests" \
 # --- release tags: factory only
 check "factory: release tags can't be updated or deleted, by anyone" \
   '[.[] | select(.name == "release tags") | .body] | length == 1 and (.[0] | .target == "tag"
-     and (.conditions.ref_name.include | sort) == ["refs/tags/factory-parent-v*", "refs/tags/java-pipeline-v*"]
+     and (.conditions.ref_name.include | sort) == ["refs/tags/factory-parent-v*", "refs/tags/java-pipeline-v*", "refs/tags/web-pipeline-v*"]
      and ([.rules[].type] | sort) == ["deletion", "non_fast_forward", "update"] and .bypass_actors == [])' \
   "$work/factory.jsonl"
 check "factory: release tags are created only by the factory App and repository admins" \
   '[.[] | select(.name == "release tag creation") | .body] | length == 1 and (.[0] | .target == "tag"
      and .enforcement == "active"
-     and (.conditions.ref_name.include | sort) == ["refs/tags/factory-parent-v*", "refs/tags/java-pipeline-v*"]
+     and (.conditions.ref_name.include | sort) == ["refs/tags/factory-parent-v*", "refs/tags/java-pipeline-v*", "refs/tags/web-pipeline-v*"]
      and [.rules[].type] == ["creation"]
      and (.bypass_actors | sort_by(.actor_type)) == [
        {"actor_id": 4242, "actor_type": "Integration", "bypass_mode": "always"},

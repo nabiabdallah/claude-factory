@@ -4,3 +4,5 @@ coverage/
 *.local
 .env
 .env.*
+.claude/settings.local.json
+.claude/.verify-gate-attempts
