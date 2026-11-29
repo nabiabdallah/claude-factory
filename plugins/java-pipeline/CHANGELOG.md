@@ -5,6 +5,14 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.1] - 2026-11-29
+
+- Changed: both templates build on factory-parent 2.2.0 (Spring Boot 4.2.0, Maven 3.10.2, JaCoCo 0.8.16,
+  Spotless 3.12.0, the current distroless base). New projects start on it.
+
+**Upgrading:** nothing to copy. Existing services get factory-parent 2.2.0 through their Dependabot PR; set `ref`
+to `java-pipeline-v0.23.1` to pin this release.
+
 ## [0.23.0] - 2026-11-15
 
 - Changed: the unattended runner (`factory-run.sh`) is no longer tied to Java. A project may say in
