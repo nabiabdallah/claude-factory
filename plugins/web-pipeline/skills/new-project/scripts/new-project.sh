@@ -83,6 +83,8 @@ mv "$tmp" .claude/settings.json
 cleanup_partial=0   # from here on, keep the directory so a failed build can be inspected
 git init -q
 npm ci --no-fund --no-audit || die "npm ci failed in $dest — project left in place, not committed"
+# A longer or shorter name changes line lengths; re-format once so the lint stage of verify passes.
+npm run --silent format >/dev/null || die "npm run format failed in $dest"
 npm run --silent verify || die "npm run verify failed in $dest — project left in place, not committed"
 git add -A
 git commit -q -m "chore: create ${name} from web-pipeline ${template_name} template"
