@@ -21,8 +21,13 @@ Install from the claude-factory marketplace:
   80/70 (raise-only), bundle budget, unprivileged nginx image, CI. Add one by creating a directory with a
   `template.properties`
 - New projects pin the plugin to the release that created them (`web-pipeline-vX.Y.Z`, factory ADR 0015)
+- Deploy (0.2.0+, step F3): nginx as uid 101 with a read-only root filesystem, a strict same-origin
+  Content-Security-Policy and security headers on every answer (`security-headers.conf`), staging and prod
+  overlays with no egress, the deploy gate (`check-deploy.sh`), promotions (`promote.yml`) and rollout reports
+  (`post-deploy.yml`) shared with java-pipeline, and a signed amd64 + arm64 image with an SBOM on every push to
+  `main`
 
-Not yet: the deploy overlays and gate (step F3), the generated API client (F4), the OIDC login skill (F5), and the
-unattended `factory:spec` / `factory:build` runs in web projects (F6).
+Not yet: the generated API client (F4), the OIDC login skill (F5), and the unattended `factory:spec` /
+`factory:build` runs in web projects (F6).
 
 Requires `jq`, `git`, and Node with `npm` (the version in the template's `.nvmrc`).

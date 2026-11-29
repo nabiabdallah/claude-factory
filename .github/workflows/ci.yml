@@ -105,10 +105,11 @@ jobs:
 
       # Promotions and rollout reports (factory ADR 0034), in both templates: which commit is promoted, what is
       # refused, the pull request, the "Deploy failed" issue; fake gh and docker.
-      - name: Promotions and rollout reports, both templates (fake gh, fake docker)
+      - name: Promotions and rollout reports, every template (fake gh, fake docker)
         run: |
           ci/test-deploy.sh plugins/java-pipeline/templates/skeleton
           ci/test-deploy.sh plugins/java-pipeline/templates/payments-example
+          ci/test-deploy.sh plugins/web-pipeline/templates/skeleton
 
       # Unattended feature run (factory ADR 0018) on the templates themselves: who may start one, which specs
       # count, what the gate refuses, what gets published. No GitHub, Maven or Claude credential involved.
@@ -402,16 +403,46 @@ jobs:
         working-directory: .
         run: ci/test-web-pipeline.sh "$RUNNER_TEMP/projects"
 
-      - name: Build the image (unprivileged nginx serving dist/)
+      # The deploy gate on a generated UI project (step F3): its overlays render and match the schemas, mutable and
+      # unknown tags are refused, promotions and rollbacks are rolling updates.
+      - name: Deploy gate on a generated project (kubeconform, check-deploy.sh)
+        working-directory: .
+        run: |
+          plugins/java-pipeline/templates/skeleton/.github/scripts/ci-tools.sh kubeconform
+          export PATH="$RUNNER_TEMP/ci-bin:$PATH"
+          p="$RUNNER_TEMP/projects/ci-web"
+          for o in "$p"/deploy/k8s/overlays/*/; do
+            kubectl kustomize "$o" | kubeconform -strict -summary -kubernetes-version 1.31.0 -
+          done
+          ci/test-check-deploy.sh "$p"
+
+      # Built and run the way the cluster runs it (deploy/k8s/base): uid 101, read-only root filesystem, writable
+      # /tmp and /var/cache/nginx only, no capabilities. It serves the app, also on a path only the router knows,
+      # answers the probes, and sends the security headers (factory ADR 0035, step F3) on every kind of answer.
+      - name: Build the image and run it as the cluster does (read-only, unprivileged, headers)
         run: |
           docker build -t web-skeleton:ci .
           docker save -o "$RUNNER_TEMP/web-skeleton.tar" web-skeleton:ci
-          # It runs as nginx's unprivileged user and serves the app, also on a path only the router knows.
-          docker run -d --name web -p 127.0.0.1:8080:8080 web-skeleton:ci
-          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          docker run -d --name web -p 127.0.0.1:8080:8080 --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --tmpfs /tmp --tmpfs /var/cache/nginx web-skeleton:ci
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+          docker logs web
           test "$(docker exec web id -u)" = 101
           curl -sf http://127.0.0.1:8080/ | grep -q '<div id="root"></div>'
           curl -sf http://127.0.0.1:8080/some/route | grep -q '<div id="root"></div>'
+          test "$(curl -sf http://127.0.0.1:8080/healthz)" = ok
+          asset="$(curl -sf http://127.0.0.1:8080/ | grep -oE '/assets/[^"]+\.js' | head -n 1)"
+          for path in / /some/route /healthz "$asset" /assets/missing.js; do
+            curl -s -D "$RUNNER_TEMP/headers" -o /dev/null "http://127.0.0.1:8080$path"
+            for h in "content-security-policy: default-src 'self'; script-src 'self'; style-src 'self'" \
+                "x-content-type-options: nosniff" "referrer-policy: strict-origin-when-cross-origin" \
+                "cross-origin-opener-policy: same-origin" "permissions-policy: camera=()"; do
+              grep -qiF "$h" "$RUNNER_TEMP/headers" || { echo "::error::$path lacks '$h'"; cat "$RUNNER_TEMP/headers"; exit 1; }
+            done
+            ! grep -qi '^server: nginx/' "$RUNNER_TEMP/headers" || { echo "::error::$path names the nginx version"; exit 1; }
+          done
+          curl -s -D - -o /dev/null "http://127.0.0.1:8080$asset" | grep -qi 'cache-control: public, max-age=31536000, immutable'
+          curl -s -D - -o /dev/null http://127.0.0.1:8080/ | grep -qi 'cache-control: no-cache'
           docker rm -f web
 
       - name: Scan the image (Trivy, as template CI does)
@@ -479,4 +510,16 @@ jobs:
             kubectl kustomize "$tmp" | tee "$RUNNER_TEMP/recreate.yaml" | kubeconform -strict -summary -kubernetes-version 1.31.0 -
             grep -Eq '^ +type: Recreate$' "$RUNNER_TEMP/recreate.yaml"
             rm -r "$tmp"
+          done
+
+      - name: Render and validate the web template's overlays (no egress, read-only, probes on /healthz)
+        run: |
+          k8s=plugins/web-pipeline/templates/skeleton/deploy/k8s
+          for o in "$k8s"/overlays/*/; do
+            echo "== web skeleton $(basename "$o")"
+            kubectl kustomize "$o" > "$RUNNER_TEMP/rendered.yaml"
+            kubeconform -strict -summary -kubernetes-version 1.31.0 - < "$RUNNER_TEMP/rendered.yaml"
+            test "$(grep -c 'path: /healthz' "$RUNNER_TEMP/rendered.yaml")" -eq 3
+            grep -q 'readOnlyRootFilesystem: true' "$RUNNER_TEMP/rendered.yaml"
+            grep -q 'egress: \[\]' "$RUNNER_TEMP/rendered.yaml"
           done

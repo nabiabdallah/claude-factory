@@ -31,6 +31,19 @@ delete a test to get green; if a rule blocks you, stop and explain.
   people, never the whole document.
 - Decisions go in `docs/adr/`, specs in `docs/specs/`.
 
+## Deploy
+
+- The image is nginx serving `dist/` as uid 101 on port 8080 (`Dockerfile`, `nginx.conf`). On every push to `main`, CI
+  pushes it for amd64 and arm64, signed, with an SBOM, tagged with the commit.
+- `deploy/k8s/overlays/{staging,prod}` pin the image to a commit on `main` (`newTag`). `promote.yml` opens the pull
+  request that changes it; the `manifests` check (`.github/scripts/check-deploy.sh`) judges it; the cluster pulls
+  the merge, and `post-deploy.yml` reports the rollout.
+- Every answer carries the headers in `security-headers.conf`, including a Content-Security-Policy that allows
+  this origin only. So: no inline scripts or styles, no `eval`, and the API is called on the same origin (`/api`,
+  routed by the ingress). A new origin is a reviewed change to that file with an ADR, never a workaround in code.
+- The pods make no outbound connections (the NetworkPolicy denies all egress) and hold no secrets: nothing secret
+  belongs in a static bundle.
+
 ## Pipeline
 
 - `/web-pipeline:intake <idea>` drafts a spec from `docs/specs/_template.md`; `/web-pipeline:new-feature <spec>`

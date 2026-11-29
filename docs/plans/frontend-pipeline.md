@@ -1,7 +1,7 @@
 # Plan: frontend pipeline (`web-pipeline`)
 
 Status: approved by the owner on 2026-11-15 with all seven recommendations (ADR 0035). The steps are in
-`docs/ROADMAP.md` under "Frontend pipeline"; this file is deleted when the last one merges. F0, F1 and F2 are built. The
+`docs/ROADMAP.md` under "Frontend pipeline"; this file is deleted when the last one merges. F0 to F3 are built. The
 owner chose F2 before A5 on 2026-11-29 (ADR 0035 amendment); the web agents carry no domain rules.
 
 ## Goal

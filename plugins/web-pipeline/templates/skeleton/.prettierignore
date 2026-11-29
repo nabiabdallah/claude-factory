@@ -3,3 +3,7 @@ coverage
 node_modules
 package-lock.json
 .claude
+# Shared with every template and kept identical (ci/check-supply-chain.sh); kubeconform checks the manifests.
+.github/workflows/promote.yml
+.github/workflows/post-deploy.yml
+deploy

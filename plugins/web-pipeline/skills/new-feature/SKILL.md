@@ -23,7 +23,7 @@ nobody can answer a question or approve anything. The stages below still apply, 
   `$FACTORY_REPORT`: it becomes the pull request description.
 - **Off limits:** `.github/`, `.claude/`, `CLAUDE.md`, `docs/specs/`, `.dependency-cruiser.cjs`,
   `eslint.config.js`, `tsconfig.json`, `.prettierrc.json`, `.prettierignore`, `.npmrc`, `.nvmrc`, `.gitignore`,
-  `scripts/check-bundle.mjs`, `Dockerfile`, `nginx.conf`, `deploy/`, and anything in `vite.config.ts` or
+  `scripts/check-bundle.mjs`, `Dockerfile`, `nginx.conf`, `security-headers.conf`, `deploy/`, and anything in `vite.config.ts` or
   `package.json` that loosens a build rule (coverage thresholds, the `verify` script and the stages it runs). The
   runner refuses the whole run if one changes. If the feature truly needs such a change, say so in the report
   instead of making it.

@@ -1,0 +1,72 @@
+# The UI: nginx serving the built files (Dockerfile). No secrets, no environment: configuration that differs per
+# environment doesn't belong in a static bundle (the API is on the same origin, see security-headers.conf).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-skeleton
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    spec:
+      # nginx finishes the requests in flight on SIGQUIT; 10s is plenty for static files.
+      terminationGracePeriodSeconds: 10
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: ghcr.io/nabiabdallah/app-skeleton
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # The base image's entrypoint scripts: no notices about the read-only configuration it can't edit.
+            - name: NGINX_ENTRYPOINT_QUIET_LOGS
+              value: "1"
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 1
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # The only places nginx writes: its pid file and its temporary files.
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}

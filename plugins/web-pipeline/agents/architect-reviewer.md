@@ -35,6 +35,8 @@ Check the plan for:
   stubbed at its boundary (no real network); no test depends on timing or another test's state.
 - **Scope**: anything the spec didn't ask for? Any new dependency, and is its reason stated (size in the bundle,
   maintenance, licence, what it replaces)? The bundle budget in `scripts/check-bundle.mjs` is not raised to fit.
+- **Content-Security-Policy**: the plan works under `security-headers.conf` (this origin only, no inline code,
+  no `eval`). A plan that needs another origin or a looser policy says so and comes with an ADR.
 - **Compatibility**: the UI ships separately from the service. Does it keep working against the service version
   running now, during the rollout of either side? A field the UI starts reading must exist in production first,
   or be optional.

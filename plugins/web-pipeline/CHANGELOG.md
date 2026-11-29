@@ -4,6 +4,26 @@ All notable changes to the web-pipeline plugin. Format: [Keep a Changelog](https
 versions follow [Semantic Versioning](https://semver.org/). Each release is tagged `web-pipeline-vX.Y.Z` (factory
 ADR 0015).
 
+## [0.2.0] - 2026-11-29
+
+Deploy (factory ADR 0035, step F3).
+
+- Template: `security-headers.conf` sends a Content-Security-Policy (`default-src 'self'`, no inline code, no
+  framing), `nosniff`, a referrer policy, COOP/CORP and a permissions policy on every answer, including 404s and the
+  probe. `/healthz` for Kubernetes. `scripts/check-bundle.mjs` fails the build on inline code in `index.html`.
+- Template: `deploy/k8s` base and staging/prod overlays: read-only root filesystem, uid 101, no capabilities,
+  `/tmp` and `/var/cache/nginx` as emptyDirs, a NetworkPolicy with ingress from the ingress namespaces only and no
+  egress, a PodDisruptionBudget.
+- Template CI: the image of each platform is scanned; the `manifests` check runs the deploy gate; on `main`, the
+  image is pushed for amd64 and arm64, signed keylessly and its SBOM (npm's, runtime dependencies) attested.
+  `check-deploy.sh`, `deploy.sh`, `ci-tools.sh`, `promote.yml` and `post-deploy.yml` are java-pipeline's, unchanged.
+- Agents: the architect and code reviewers check that a change works under the Content-Security-Policy.
+
+**Upgrading:** for a project created from 0.1.0, copy `security-headers.conf`, `nginx.conf`, `Dockerfile`,
+`.dockerignore`, `.prettierignore`, `scripts/check-bundle.mjs`, `deploy/`, `.github/scripts/` and
+`.github/workflows/{ci,promote,post-deploy}.yml` from `templates/skeleton`, replace `app-skeleton` with the
+project's name, and set `ref` to `web-pipeline-v0.2.0`. Add `manifests` to the required checks.
+
 ## [0.1.0] - 2026-11-29
 
 First release (factory ADR 0035, step F2).
