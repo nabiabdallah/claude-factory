@@ -46,10 +46,13 @@ spec:
             - secretRef:
                 name: payments-starter-db
                 optional: true
+          # Sized for a small shared test cluster (claude-factory ADR 0034, amendment of 2026-12-01): the scheduler
+          # reserves the requests, so they are what an idle service really uses; no CPU limit, so startup may burst.
+          # The JVM takes 75% of the memory limit as its heap (factory-parent's MaxRAMPercentage).
           resources:
             requests:
-              cpu: 250m
-              memory: 512Mi
+              cpu: 100m
+              memory: 384Mi
             limits:
               memory: 768Mi
           startupProbe:
