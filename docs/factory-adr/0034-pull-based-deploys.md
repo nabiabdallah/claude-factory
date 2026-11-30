@@ -52,6 +52,22 @@ The owner approved these on 2026-11-15 (`docs/plans/C1.md`, all seven recommenda
 - **`ci/check-cluster.sh`** checks the pins, the firewall edit, and that every registered service is confined and
   reported; in CI also the schemas of Kubernetes and of the pinned Flux release.
 
+## Sizing for a shared test cluster (amendment, 2026-12-01, owner's choice)
+The cluster is where the owner tests many applications, on one Always Free VM: 2 OCPUs and 12 GB if Oracle's
+reported 2026 cut of the A1 allowance applies (4 and 24 before). The scheduler places pods by their requests, so
+the Java templates' requests decided how many services fit: 250m CPU per pod and 1 + 3 pods per service filled
+2 OCPUs with one or two services, while the memory sat unused and the CPU idle. Now:
+- **Java services:** requests 100m CPU and 384Mi memory per pod (what an idle Spring Boot service uses); the memory
+  limit stays 768Mi, because the JVM sizes its heap from it (75%); no CPU limit, so startup still bursts.
+- **prod runs one replica, like staging.** On one node more replicas add no availability, and a rolling update
+  (`maxUnavailable: 0`, `maxSurge: 1`) still starts the new pod before stopping the old one. The PDB
+  (`maxUnavailable: 1`) still lets the node drain. Amends ADR 0012's three prod replicas.
+- **Web UIs** keep their sizes (20m, 32Mi, two prod replicas): about 0.1 CPU in all.
+A service then needs about 0.2 CPU and 0.8 to 1.5 GB for both environments, so six or more fit next to k3s and
+Flux. Existing services change their own overlays (a reviewed PR); a real production cluster would size them up
+again in its overlays. Rejected: a bigger or second VM (not free), and keeping the sizes and removing staging (the
+promotion path needs both environments).
+
 ## Alternatives considered
 - **A CD job in Actions that runs `kubectl apply`:** GitHub would hold a credential that can change the cluster,
   and the cluster's API would have to be reachable from GitHub's runners.
@@ -69,7 +85,8 @@ The owner approved these on 2026-11-15 (`docs/plans/C1.md`, all seven recommenda
 - Negative: Flux polls, so a rollout starts up to about a minute after the merge.
 - Negative: the status token expires (a year at most). Rollouts still happen after that, but report nothing,
   until it is replaced.
-- Negative: one node. A reboot is an outage; three prod replicas give rolling updates, not availability.
+- Negative: one node. A reboot is an outage; prod replicas give rolling updates, not availability (one is enough, see
+  the amendment below).
 - Negative: images pushed before java-pipeline 0.22.0 are amd64 only and can't be promoted to this cluster.
 - Still open, on the roadmap's cluster list: admission check of the cosign signature, GitHub Environments,
   ingress, narrowed egress, HPA, the OpenTelemetry Collector, dashboards and alerts, automatic promotion,
