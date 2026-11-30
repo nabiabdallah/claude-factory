@@ -185,7 +185,10 @@ else
   bad "missing promote.yml or post-deploy.yml"
 fi
 flat="$(tr -s '\n' ' ' < "$ci")"
-grep -q 'jib:build -Djib.from.platforms=linux/amd64,linux/arm64 -Djib.container.format=Docker ' <<<"$flat" && ok "ci.yml pushes the image for amd64 and arm64" || bad "ci.yml does not push both platforms"
+# Jib in the Java templates, buildx in the web ones (factory ADR 0035).
+{ grep -q 'jib:build -Djib.from.platforms=linux/amd64,linux/arm64 -Djib.container.format=Docker ' <<<"$flat" \
+  || grep -qE 'docker buildx build --platform linux/amd64,linux/arm64 [^|;]*--push' <<<"$flat"; } \
+  && ok "ci.yml pushes the image for amd64 and arm64" || bad "ci.yml does not push both platforms"
 grep -qE 'for arch in amd64 arm64' "$ci" && [[ "$(grep -c 'jib-image-\$arch\|oci-image-\$arch' "$ci")" -ge 3 ]] \
   && ok "ci.yml scans the image of each platform" || bad "ci.yml does not scan each platform's image"
 grep -qE 'cosign sign --yes --recursive' "$ci" && ok "ci.yml signs the index and each platform's image" || bad "ci.yml does not sign recursively"

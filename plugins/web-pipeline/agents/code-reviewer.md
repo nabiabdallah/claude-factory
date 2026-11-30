@@ -21,7 +21,10 @@ Review for:
     `VITE_*` is public);
   - tokens and personal data never in URLs, `localStorage`/`sessionStorage`, `console.*`, analytics or error
     messages; a problem document shows its `title`, never the raw body;
-  - `target="_blank"` links carry `rel="noopener noreferrer"`; no new third-party script or origin without an ADR.
+  - `target="_blank"` links carry `rel="noopener noreferrer"`; no new third-party script or origin without an ADR;
+    nothing that only works with a looser Content-Security-Policy (`security-headers.conf`): inline styles or
+    scripts in `index.html`, `eval`, a call to another origin. A change to that file is MUST FIX unless an ADR
+    in the diff accepts it.
 - **Failure handling**: every request has an error path the person sees; aborted on unmount or when superseded
   (no state update after unmount, no stale answer overwriting a newer one); retries are bounded; a failed
   mutation leaves the screen consistent with the server.

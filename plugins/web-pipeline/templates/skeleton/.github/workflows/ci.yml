@@ -1,9 +1,12 @@
 name: CI
 
+# workflow_dispatch: the unattended runner starts CI on its branch this way, because GitHub starts no workflow on a
+# pull request opened with a workflow's own token (claude-factory ADR 0026). The checks land on the same commit.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,12 +15,18 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The image's name in the registry; the overlays use the same one.
+env:
+  IMAGE: ghcr.io/nabiabdallah/app-skeleton
+
+# Actions are pinned to commit SHAs (claude-factory ADR 0009); Dependabot keeps the pins current.
 jobs:
   # The required check `verify` (no `name:`, so the job id is the status context): the same `npm run verify`
-  # the Stop hook and the unattended runner call, after an install from the lockfile only.
+  # the Stop hook and the unattended runner call, after an install from the lockfile only. Then the image of each
+  # platform the image job pushes, scanned.
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,3 +50,111 @@ jobs:
 
       - name: Advisories in the dev tooling (reported, not a gate)
         run: npm audit --audit-level=high || echo "::warning::npm audit reports high advisories in the dev tooling (see above)"
+
+      # arm64 for the cluster's nodes (claude-factory ADR 0034): the Dockerfile's RUN step runs under emulation.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Vulnerability scan of the image CI would push (claude-factory ADR 0009), one platform at a time: the base
+      # image's packages differ between them. Fails on HIGH/CRITICAL findings that have a fix.
+      - name: Build the image of each platform (no push), unpacked as an OCI layout for the scanner
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --provenance=false \
+              --output "type=oci,dest=$RUNNER_TEMP/image-$arch.tar" .
+            mkdir -p "$RUNNER_TEMP/oci-image-$arch"
+            tar -xf "$RUNNER_TEMP/image-$arch.tar" -C "$RUNNER_TEMP/oci-image-$arch"
+          done
+
+      - name: Install pinned, checksum-verified tools
+        run: .github/scripts/ci-tools.sh trivy
+
+      - name: Scan the image of each platform (Trivy)
+        run: |
+          for arch in amd64 arm64; do
+            echo "== linux/$arch"
+            trivy image --input "$RUNNER_TEMP/oci-image-$arch" \
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          done
+
+  # Deploy gate (claude-factory ADRs 0012, 0035): overlays render and match the schemas, and images are pinned to
+  # commits on main. The UI has no migrations, so a promotion is always a rolling update.
+  manifests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the checks compare commits: is the tag on main
+          persist-credentials: false
+
+      - name: Install pinned, checksum-verified tools
+        run: .github/scripts/ci-tools.sh kubeconform
+
+      # A dispatched run has no base in its event: compare with where the branch left main.
+      - name: Check deploy manifests and promotions
+        run: |
+          [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]] || BASE="$(git merge-base origin/main HEAD)"
+          .github/scripts/check-deploy.sh "$BASE"
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+
+  # Container image: only for pushes to main, after verify passed. One image per platform (amd64, and arm64 for the
+  # cluster's nodes) under one index, tagged with the commit and `main`. The index and each platform's image are
+  # signed keylessly (Sigstore, GitHub OIDC), and the SBOM of the runtime dependencies (npm's, from the lockfile)
+  # is attached to the index as a signed attestation. claude-factory's CI builds the same image and scans it.
+  image:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing: the OIDC identity of this workflow signs the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install from the lockfile, build dist/, and write the SBOM of the runtime dependencies
+        run: |
+          npm ci
+          npm run build
+          npm sbom --omit=dev --sbom-format cyclonedx > "$RUNNER_TEMP/sbom.cdx.json"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push the image (tags <sha>, main; linux/amd64 and linux/arm64)
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --push \
+            --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:main" --metadata-file "$RUNNER_TEMP/image.json" .
+
+      - name: Install pinned, checksum-verified tools
+        run: .github/scripts/ci-tools.sh cosign
+
+      - name: Sign the pushed index and its images, and attest the SBOM
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          ref="$IMAGE@$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/image.json")"
+          [[ "$ref" =~ @sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for the pushed image"; exit 1; }
+          echo "$REGISTRY_TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          cosign sign --yes --recursive "$ref"
+          cosign attest --yes --type cyclonedx --predicate "$RUNNER_TEMP/sbom.cdx.json" "$ref"
+          echo "Signed $ref" >> "$GITHUB_STEP_SUMMARY"
