@@ -29,7 +29,7 @@
     <spotless.version>3.12.0</spotless.version>
     <!-- Real Postgres for tests, no Docker (works inside the Claude Code sandbox): add-postgres skill. -->
     <embedded-postgres.version>2.2.3</embedded-postgres.version>
-    <embedded-postgres-binaries.version>18.6.0</embedded-postgres-binaries.version>
+    <embedded-postgres-binaries.version>19.0.0</embedded-postgres-binaries.version>
     <!-- Container image (claude-factory ADR 0007): built by CI with ./mvnw jib:build, no Docker daemon. -->
     <jib.version>3.5.2</jib.version>
     <!-- Pinned to a digest (ADR 0009): the same build always gets the same base. The weekly factory workflow
