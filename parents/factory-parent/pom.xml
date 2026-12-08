@@ -31,7 +31,7 @@
     <embedded-postgres.version>2.2.3</embedded-postgres.version>
     <embedded-postgres-binaries.version>18.6.0</embedded-postgres-binaries.version>
     <!-- Container image (claude-factory ADR 0007): built by CI with ./mvnw jib:build, no Docker daemon. -->
-    <jib.version>3.5.2</jib.version>
+    <jib.version>3.5.3</jib.version>
     <!-- Pinned to a digest (ADR 0009): the same build always gets the same base. The weekly factory workflow
          "base-image" opens a PR when distroless publishes a new digest (security fixes). -->
     <factory.image.base>gcr.io/distroless/java21-debian13:nonroot@sha256:128bd878463537eef7771b50fecf68faace9089f654a2d233f1c4f344e6817d9</factory.image.base>
