@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Turns a fresh Ubuntu arm64 VM into the factory's cluster (factory ADR 0034): single-node k3s, Flux, and one Flux
+# Turns a fresh Ubuntu 24.04 machine (an arm64 VM, or amd64 such as the owner's laptop under WSL2 with systemd)
+# into the factory's cluster (factory ADR 0034): single-node k3s, Flux, and one Flux
 # source on this repository's cluster/flux, which registers the services. cluster/cloud-init.yaml runs it at first
 # boot; docs/CLUSTER.md is the runbook. Run it again as root to repair or, after the pins below changed, to upgrade:
 #   curl -sSfL https://raw.githubusercontent.com/nabiabdallah/claude-factory/main/cluster/bootstrap.sh | sudo bash
@@ -13,6 +14,7 @@ set -euo pipefail
 # "digest" of the release asset in the GitHub API; install.sh is the file at the release tag.
 k3s_version='v1.36.6+k3s1'
 k3s_arm64_sha256=49dcecdb4f64f5e92bdc52d204d407fb39729e492f09074488125ee58b6f2895
+k3s_amd64_sha256=66ceb8e67edfa547195135d74783bfadc2ecc04a91059e90ae5f70a3dbc98c15
 k3s_install_sha256=46177d4c99440b4c0311b67233823a8e8a2fc09693f6c89af1a7161e152fbfad
 flux_version=v2.10.0
 flux_install_sha256=a8c838ccd9be5d30eba9df87cd229b7c4eb80c0049fba1bc3b9840829f267f28
@@ -47,7 +49,13 @@ if [[ "${1:-}" == firewall-rules ]]; then
 fi
 [[ $# -eq 0 ]] || die "usage: bootstrap.sh [firewall-rules <rules file>]"
 [[ $EUID -eq 0 ]] || die "run it as root"
-[[ "$(uname -m)" == aarch64 ]] || die "this script pins the arm64 build of k3s; this machine is $(uname -m)"
+case "$(uname -m)" in
+  aarch64) k3s_asset=k3s-arm64 k3s_sha256="$k3s_arm64_sha256" ;;
+  x86_64) k3s_asset=k3s k3s_sha256="$k3s_amd64_sha256" ;;
+  *) die "this script pins the arm64 and amd64 builds of k3s; this machine is $(uname -m)" ;;
+esac
+# k3s runs as a systemd service. WSL2 starts systemd only with "[boot] systemd=true" in /etc/wsl.conf.
+[[ -d /run/systemd/system ]] || die "systemd is not running (WSL2: add [boot] systemd=true to /etc/wsl.conf, then wsl --shutdown)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 kubectl() { /usr/local/bin/k3s kubectl "$@"; }
@@ -66,7 +74,7 @@ if /usr/local/bin/k3s --version 2>/dev/null | grep -qF "$k3s_version"; then
   say "k3s $k3s_version is installed"
 else
   say "installing k3s $k3s_version"
-  fetch "https://github.com/k3s-io/k3s/releases/download/${k3s_version/+/%2B}/k3s-arm64" "$k3s_arm64_sha256" "$work/k3s"
+  fetch "https://github.com/k3s-io/k3s/releases/download/${k3s_version/+/%2B}/$k3s_asset" "$k3s_sha256" "$work/k3s"
   fetch "https://raw.githubusercontent.com/k3s-io/k3s/${k3s_version/+/%2B}/install.sh" "$k3s_install_sha256" "$work/install.sh"
   install -m 755 "$work/k3s" /usr/local/bin/k3s
   # No ingress controller and no service load balancer: nothing is published yet (ADR 0034). The API server
