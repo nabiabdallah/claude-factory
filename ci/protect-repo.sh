@@ -4,6 +4,7 @@
 #   ci/protect-repo.sh [--dry-run] <owner/repo> <factory|service>
 # --dry-run prints the requests as JSON lines and calls nothing. Rulesets are matched by name ("main",
 # "release tags", "release tag creation"): created if missing, replaced if present; other rulesets are left alone.
+# The Actions policy "risk-tier: allow pull_request_target" is matched by name the same way.
 set -euo pipefail
 
 usage() { echo "usage: $0 [--dry-run] <owner/repo> <factory|service>" >&2; exit 2; }
@@ -58,6 +59,13 @@ tag_creation_ruleset() { # tag_creation_ruleset <App id>
     rules: [{type: "creation"}]}'
 }
 
+# Since 2026-12-02 GitHub blocks pull_request_target in public repos unless an Actions policy allows it. risk-tier.yml
+# needs it to label PRs from Dependabot and the App (ADR 0027 amendment of 2026-12-11); it checks out the default
+# branch and never runs the PR's code. The policy targets that one workflow and allows that one event.
+risk_tier_policy='{"name": "risk-tier: allow pull_request_target", "enforcement": "active",
+  "conditions": {"workflow_path": {"include": [".github/workflows/risk-tier.yml"], "exclude": []}},
+  "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}]}'
+
 security='{"security_and_analysis": {"secret_scanning": {"status": "enabled"},
   "secret_scanning_push_protection": {"status": "enabled"}}}'
 # Workflows open PRs with GITHUB_TOKEN, which needs this switch: base-image.yml in the factory (ADR 0009), the
@@ -67,6 +75,7 @@ codeql='{"state": "configured", "languages": ["java-kotlin", "actions"], "query_
 
 # --- requests
 existing='[]'
+policies='{"policies": []}'
 send() { # send <METHOD> <path> [json body]
   local method="$1" path="$2" body="${3:-}"
   if (( dry )); then
@@ -93,12 +102,29 @@ upsert_ruleset() { # upsert_ruleset <json body>
   fi
 }
 
+upsert_policy() { # upsert_policy <json body>
+  local body="$1" name id
+  name="$(jq -r .name <<<"$body")"
+  if (( dry )); then
+    jq -c -n --arg p "repos/$repo/actions/policies" --arg n "$name" --argjson b "$body" \
+      '{method: "UPSERT-POLICY", path: $p, name: $n, body: $b}'
+    return
+  fi
+  id="$(jq -r --arg n "$name" 'first(.policies[]? | select(.name == $n) | .id) // empty' <<<"$policies")"
+  if [[ -n "$id" ]]; then
+    send PUT "repos/$repo/actions/policies/$id" "$body"; echo "updated Actions policy '$name' ($id)"
+  else
+    send POST "repos/$repo/actions/policies" "$body"; echo "created Actions policy '$name'"
+  fi
+}
+
 if (( ! dry )); then
   command -v gh >/dev/null || { echo "needs gh (logged in as a repo admin)" >&2; exit 2; }
   visibility="$(gh api "repos/$repo" | jq -r .visibility)"
   # On the free plan rulesets and secret scanning exist only for public repos (the API answers 403).
   [[ "$visibility" == public ]] || { echo "$repo is $visibility; make it public first (ADR 0016)" >&2; exit 1; }
   existing="$(gh api "repos/$repo/rulesets?includes_parents=false")"
+  policies="$(gh api "repos/$repo/actions/policies")"
 fi
 
 # The factory App's numeric id (not its client id), from FACTORY_APP_ID: "App ID" at the top of the App's settings
@@ -122,5 +148,6 @@ send PUT "repos/$repo/automated-security-fixes"
 send PUT "repos/$repo/private-vulnerability-reporting"
 send PUT "repos/$repo/actions/permissions/fork-pr-contributor-approval" '{"approval_policy": "all_external_contributors"}'
 send PUT "repos/$repo/actions/permissions/workflow" "$workflow"
+upsert_policy "$risk_tier_policy"
 send PATCH "repos/$repo/code-scanning/default-setup" "$codeql"
 (( dry )) || echo "$repo: guardrails applied ($kind)"

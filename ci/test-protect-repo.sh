@@ -33,6 +33,7 @@ printf 'READ %s\n' "$*" >> "$log"
 case "$*" in
   "api repos/acme/demo") printf '{"visibility":"%s"}\n' "$FAKE_VISIBILITY" ;;
   "api repos/acme/demo/rulesets?includes_parents=false") printf '%s\n' "$FAKE_RULESETS" ;;
+  "api repos/acme/demo/actions/policies") printf '%s\n' "${FAKE_POLICIES:-{\"total_count\":0,\"policies\":[]\}}" ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 1 ;;
 esac
 GH
@@ -99,6 +100,10 @@ for kind in factory service; do
   check "$kind: fork PRs from every outside contributor need approval" \
     'any(.[]; .path == "repos/acme/demo/actions/permissions/fork-pr-contributor-approval"
        and .body.approval_policy == "all_external_contributors")' "$f"
+  check "$kind: one Actions policy lets risk-tier.yml, and only it, run on pull_request_target" \
+    '[.[] | select(.method == "UPSERT-POLICY")] | length == 1 and (.[0].body | .enforcement == "active"
+       and .conditions.workflow_path == {"include": [".github/workflows/risk-tier.yml"], "exclude": []}
+       and .rules == [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}])' "$f"
   check "$kind: workflow token read-only by default" \
     'any(.[]; .path == "repos/acme/demo/actions/permissions/workflow"
        and .body.default_workflow_permissions == "read")' "$f"
@@ -174,6 +179,18 @@ if grep -q -- '--method PUT repos/acme/demo/rulesets/11' "$FAKE_GH_LOG" \
    && ! grep -q -- 'rulesets/13' "$FAKE_GH_LOG" && ! grep -q -- '--method POST repos/acme/demo/rulesets' "$FAKE_GH_LOG"; then
   ok "existing rulesets are updated by name (PUT), others untouched"
 else bad "existing rulesets are updated by name (PUT), others untouched"; sed 's/^/    /' "$FAKE_GH_LOG"; fi
+
+: > "$FAKE_GH_LOG"
+FAKE_VISIBILITY=public FAKE_RULESETS='[]' FAKE_POLICIES='{"total_count":2,"policies":[{"id":21,"name":"other"},{"id":22,"name":"risk-tier: allow pull_request_target"}]}' \
+  PATH="$work/bin:$PATH" ci/protect-repo.sh acme/demo service >/dev/null
+if grep -q -- '--method PUT repos/acme/demo/actions/policies/22' "$FAKE_GH_LOG" && ! grep -q -- 'policies/21' "$FAKE_GH_LOG" \
+   && ! grep -q -- '--method POST repos/acme/demo/actions/policies' "$FAKE_GH_LOG"; then
+  ok "the Actions policy is updated by name (PUT), others untouched"
+else bad "the Actions policy is updated by name (PUT), others untouched"; sed 's/^/    /' "$FAKE_GH_LOG"; fi
+: > "$FAKE_GH_LOG"
+FAKE_VISIBILITY=public FAKE_RULESETS='[]' PATH="$work/bin:$PATH" ci/protect-repo.sh acme/demo service >/dev/null
+if [[ "$(grep -c -- '--method POST repos/acme/demo/actions/policies' "$FAKE_GH_LOG")" -eq 1 ]]; then
+  ok "a missing Actions policy is created (POST)"; else bad "a missing Actions policy is created (POST)"; sed 's/^/    /' "$FAKE_GH_LOG"; fi
 
 # CodeQL goes last: enabling it starts a scan of the default branch.
 if [[ "$(grep -- '--method' "$FAKE_GH_LOG" | tail -1)" == *"code-scanning/default-setup"* ]]; then

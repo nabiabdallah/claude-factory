@@ -48,6 +48,7 @@ case "$*" in
   # protect-repo.sh: reads visibility and rulesets, then writes
   "api repos/acme/demo") echo '{"visibility":"public"}' ;;
   "api repos/acme/demo/rulesets?includes_parents=false") echo '[]' ;;
+  "api repos/acme/demo/actions/policies") echo '{"total_count":0,"policies":[]}' ;;
   "api --method "*) [[ " $* " != *" --input - "* ]] || cat >/dev/null; echo '{}' ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 1 ;;
 esac

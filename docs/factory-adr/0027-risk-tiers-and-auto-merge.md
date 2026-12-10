@@ -80,3 +80,16 @@ classified other PRs or merged anything.
   `--print` mode, and the App's token merging under the `main` ruleset. A failure in either stops the run red
   and merges nothing.
 - No release: only the factory repo changes; no plugin or parent version moves.
+
+## Amendment (2026-12-11): an Actions policy lets `risk-tier.yml` run
+From 2026-12-02 GitHub blocks `pull_request_target` in public repositories unless an Actions policy allows it.
+Every `Risk tier` run since then (factory and services) ended in `startup_failure`, so no PR got a tier and nothing
+auto-merged. The owner approved a policy per repository, created by hand on claude-factory, market-rates and
+demo-service on 2026-12-11, and from now on by `ci/protect-repo.sh` (so `new-service.yml` sets it too).
+- Name `risk-tier: allow pull_request_target`, enforcement `active`, targeting only
+  `.github/workflows/risk-tier.yml`, with one rule: `restrict_action_events` allowing `pull_request_target`. Other
+  workflows are untouched.
+- The workflow stays safe to run on that event: it checks out the default branch and never the PR's code.
+- Alternative kept for later: a `pull_request` job that computes the tier and a `workflow_run` job that applies
+  the label (GitHub's recommended pattern), which needs no policy. Not now: it changes the factory, both templates
+  and every service for the same result.
