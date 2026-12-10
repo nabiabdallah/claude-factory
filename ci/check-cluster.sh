@@ -18,7 +18,7 @@ trap 'rm -rf "$work"' EXIT
 
 # 1. The script loads, and everything it downloads and runs is pinned.
 [[ -x "$b" ]] && bash -n "$b" && ok "bootstrap.sh is executable and parses" || problem "$b is not executable or does not parse"
-for pin in k3s_arm64_sha256 k3s_install_sha256 flux_install_sha256; do
+for pin in k3s_arm64_sha256 k3s_amd64_sha256 k3s_install_sha256 flux_install_sha256; do
   grep -qE "^$pin=[0-9a-f]{64}$" "$b" || problem "$b: $pin is not a sha256"
 done
 grep -qE "^k3s_version='v[0-9]+\.[0-9]+\.[0-9]+\+k3s[0-9]+'$" "$b" && grep -qE '^flux_version=v[0-9]+\.[0-9]+\.[0-9]+$' "$b" \

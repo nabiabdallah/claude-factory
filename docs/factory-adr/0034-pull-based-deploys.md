@@ -91,3 +91,14 @@ promotion path needs both environments).
 - Still open, on the roadmap's cluster list: admission check of the cosign signature, GitHub Environments,
   ingress, narrowed egress, HPA, the OpenTelemetry Collector, dashboards and alerts, automatic promotion,
   registering a service from `new-service.yml`, and k3s and Flux upgrades.
+
+## Amendment (2026-12-11): the first host is the owner's laptop
+- Oracle's Always Free ARM shape was out of capacity in all three Frankfurt availability domains, and the usual
+  fix, upgrading to Pay As You Go, places a US$100 authorization on the card that the owner won't accept.
+- The owner chose to run the cluster on the laptop: Ubuntu 24.04 under WSL2, x86_64. `bootstrap.sh` now also pins
+  the amd64 build of k3s (sha256 from the release asset's digest, checked against the release's
+  `sha256sum-amd64.txt`) and stops when systemd isn't running. Nothing else changes: the images are already
+  built for amd64, Flux still pulls, GitHub still holds no cluster credential, and nothing is published.
+- Consequence: the cluster runs only while the laptop and WSL do. Fine for acceptance (ADR 0029, amendment of
+  2026-12-11); an always-on host (a VM or a small machine at home, arm64 or amd64) is needed before an
+  application people use, and `bootstrap.sh` runs there unchanged.

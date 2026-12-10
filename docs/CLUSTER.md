@@ -12,6 +12,27 @@ not reachable from the internet: you look at it over SSH. Everything the cluster
 | `cluster/flux/sync.yaml` | Flux's source on this repository. |
 | `cluster/flux/<service>.yaml` | One per service: its namespaces, what Flux may do there, where its overlays are, where rollouts are reported. |
 
+## 0. On the laptop instead of a VM (WSL2)
+
+The first host is the owner's laptop (ADR 0034, amendment of 2026-12-11): Ubuntu 24.04 under WSL2, x86_64. It
+is not reachable from the internet and doesn't need to be: Flux pulls from GitHub and reports outbound. It runs
+only while WSL runs, so it is for acceptance, not for applications people use. §2 onwards apply unchanged; skip §1,
+and wherever the runbook says `ssh ubuntu@<public ip>`, open a WSL terminal instead.
+
+1. **systemd:** `/etc/wsl.conf` must have `[boot]` `systemd=true`. If you add it, run `wsl --shutdown` in Windows
+   and open Ubuntu again.
+2. **Run the bootstrap** in WSL (about five minutes):
+   ```bash
+   curl -sSfL https://raw.githubusercontent.com/nabiabdallah/claude-factory/main/cluster/bootstrap.sh \
+     | sudo bash 2>&1 | tee ~/claude-factory-bootstrap.log
+   ```
+3. **Check:** `sudo k3s kubectl get nodes` is Ready, and `sudo k3s kubectl -n flux-system get kustomizations`
+   shows `cluster`, `market-rates-staging` and `market-rates-prod` Ready True.
+4. **Keep it running:** leave a WSL terminal open and the laptop awake and online (Windows power settings); WSL
+   stops a distribution once nothing uses it. After a restart, open Ubuntu: k3s starts with systemd and Flux
+   catches up.
+5. Docker Desktop's own Kubernetes, if enabled, also wants port 6443: turn it off.
+
 ## 1. Create the VM (once, about 10 minutes)
 
 Before you start, promote staging and prod of each registered service once (`gh workflow run promote.yml -f

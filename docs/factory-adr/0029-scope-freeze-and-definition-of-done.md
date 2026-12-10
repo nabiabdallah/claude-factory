@@ -55,3 +55,14 @@ The owner froze the scope on 2026-11-14.
 
 ## Amendment (2026-12-10)
 Amended by [ADR 0037](0037-apps-first-and-lighter-process.md): after done, apps first; A4, A5 (except a light version) and A6 leave the roadmap until an application needs them.
+
+## Amendment (2026-12-11): one maintenance cycle instead of a week
+The owner replaced the week of unattended maintenance with one cycle, which proves the same loop in a day or two
+and doesn't need an always-on host. Done now means:
+- market-rates rolls out to the cluster from a merged promotion pull request, and Flux's status for it is posted
+  on the service's commit (C1's acceptance); and
+- one maintenance change on market-rates (a Dependabot or base-image pull request) goes through with nobody
+  stepping in beyond what the factory asks for: labelled by its risk tier, merged by the App if `risk:low` or by
+  the owner from the inbox if `risk:high`, promoted, and rolled out with a green status. A manual fix anywhere in
+  that chain fails the cycle.
+The `Risk tier` workflow, failing to start since 2026-12-07, has to work again first.
