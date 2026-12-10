@@ -34,7 +34,7 @@
     <jib.version>3.5.2</jib.version>
     <!-- Pinned to a digest (ADR 0009): the same build always gets the same base. The weekly factory workflow
          "base-image" opens a PR when distroless publishes a new digest (security fixes). -->
-    <factory.image.base>gcr.io/distroless/java21-debian13:nonroot@sha256:128bd878463537eef7771b50fecf68faace9089f654a2d233f1c4f344e6817d9</factory.image.base>
+    <factory.image.base>gcr.io/distroless/java21-debian13:nonroot@sha256:249e69f52732caa6fe4d316fbad209a624ca9652f9c3f61a0dfc91105bdee0e3</factory.image.base>
     <factory.image.registry>ghcr.io/nabiabdallah</factory.image.registry>
     <!-- Build hygiene (claude-factory ADR 0013). Build-only plugins, nothing ships in the service. -->
     <extra-enforcer-rules.version>1.13.0</extra-enforcer-rules.version>
