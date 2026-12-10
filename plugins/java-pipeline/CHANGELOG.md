@@ -5,6 +5,14 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.3] - 2026-12-11
+
+- Changed: both templates build on factory-parent 2.2.1, whose base image fixes CVE-2026-136270 (glibc, HIGH).
+  New projects start on it.
+
+**Upgrading:** nothing to copy. Existing services get factory-parent 2.2.1 through their Dependabot PR; set `ref`
+to `java-pipeline-v0.23.3` to pin this release.
+
 ## [0.23.2] - 2026-12-01
 
 - Changed: both templates are sized for a small shared test cluster (factory ADR 0034, amendment of 2026-12-01):
