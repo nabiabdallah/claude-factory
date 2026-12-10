@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Tests a generated project's .github/scripts/check-deploy.sh (factory ADR 0012) on a throwaway copy:
-# mutable tags, unpromotable commits, and the migration rollout rule across promotions.
-#   ci/test-check-deploy.sh <project-dir>    (the project must have Postgres: src/main/resources/db/migration)
+# mutable tags, unpromotable commits, promotions and rollbacks, and (for a project with Postgres) the migration
+# rollout rule across promotions.
+#   ci/test-check-deploy.sh <project-dir>    (a Java service with src/main/resources/db/migration gets the migration
+#                                             cases; a project without migrations, e.g. a web UI, gets the rest)
 # Needs kubectl (for kustomize). Without kubeconform on PATH, set CHECK_DEPLOY_NO_SCHEMA=1.
 set -euo pipefail
 
 [[ $# -eq 1 && -d "$1/deploy/k8s/overlays" ]] || { echo "usage: $0 <project-dir with deploy/k8s/overlays>" >&2; exit 2; }
-[[ -d "$1/src/main/resources/db/migration" ]] || { echo "$1 has no db/migration (run add-postgres first)" >&2; exit 2; }
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/check-deploy-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 cp -r "$1" "$work/p"
 cd "$work/p"
-rm -rf target .git
+rm -rf target .git node_modules dist coverage
 git init -q -b main
 g() { git -c user.name=test -c user.email=test@example.invalid "$@"; }
 commit() { git add -A && g commit -q -m "$1" && git rev-parse HEAD; }
@@ -66,6 +67,22 @@ reset_to "$c0"
 set_tag "$c0"
 expect pass "first promotion (from unreleased)" "$c0"
 p1="$(commit "promote staging to c0")"
+
+if [[ ! -d "$migrations" ]]; then
+  # No migrations (a web UI): every promotion is a rolling update, and a rollback crosses nothing.
+  echo "docs" >> README.md
+  c2="$(commit "a change")"
+  set_tag "$c2"
+  expect pass "promotion without migrations, rolling update" "$p1"
+  p2="$(commit "promote staging to c2")"
+  set_tag "$c0"
+  expect pass "rollback without migrations" "$p2"
+  reset_to "$p2"
+  set_tag unreleased
+  expect fail "newTag back to unreleased is rejected" "$p2"
+  [[ "$fails" -eq 0 ]] && echo "check-deploy: all cases behave as expected (no migrations)" || { echo "check-deploy: test FAILED"; exit 1; }
+  exit 0
+fi
 
 printf -- '-- rollout: recreate — test: the old version reads the dropped column\nalter table if exists t drop column if exists x;\n' \
   > "$migrations/V900__drop_x.sql"

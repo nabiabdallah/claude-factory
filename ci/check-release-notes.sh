@@ -4,7 +4,7 @@
 #   ci/check-release-notes.sh --tag <tag>     release: <component>-v<version> matches the component and has notes
 #   ci/check-release-notes.sh --notes <tag>   as --tag, then prints that version's notes (the GitHub Release body)
 #   ci/check-release-notes.sh --tags          prints each component's release tag for its current version
-# Components: java-pipeline (plugin.json), factory-parent (pom.xml). Changelogs: Keep a Changelog,
+# Components: java-pipeline and web-pipeline (plugin.json), factory-parent (pom.xml). Changelogs: Keep a Changelog,
 # sections "## [X.Y.Z] - YYYY-MM-DD", newest first; an "## [Unreleased]" section is ignored.
 set -euo pipefail
 
@@ -12,6 +12,7 @@ version_of() {
   case "$1" in
     java-pipeline) sed -n 's/^ *"version": "\(.*\)",$/\1/p' plugins/java-pipeline/.claude-plugin/plugin.json | sed -n 1p ;;
     factory-parent) sed -n '/<artifactId>factory-parent<\/artifactId>/{n;s|.*<version>\(.*\)</version>.*|\1|p}' parents/factory-parent/pom.xml | sed -n 1p ;;
+    web-pipeline) sed -n 's/^ *"version": "\(.*\)",$/\1/p' plugins/web-pipeline/.claude-plugin/plugin.json | sed -n 1p ;;
     *) return 1 ;;
   esac
 }
@@ -19,6 +20,7 @@ changelog_of() {
   case "$1" in
     java-pipeline) echo plugins/java-pipeline/CHANGELOG.md ;;
     factory-parent) echo parents/factory-parent/CHANGELOG.md ;;
+    web-pipeline) echo plugins/web-pipeline/CHANGELOG.md ;;
   esac
 }
 newest_section() { sed -n 's/^## \[\([0-9][^]]*\)\] - [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}$/\1/p' "$1" | sed -n 1p; }
@@ -28,6 +30,9 @@ section() { # section <changelog> <version>: the body of that version's section
     found { print }
   ' "$1" | sed -e '/./,$!d' | sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}'
 }
+
+# --tags prints them in this order, one per line.
+components="java-pipeline factory-parent web-pipeline"
 
 fail=0
 problem() { echo "FAIL: $*" >&2; fail=1; }
@@ -48,13 +53,12 @@ check_component() { # check_component <name>: newest section == version, and it 
 
 case "${1:-}" in
   "")
-    check_component java-pipeline
-    check_component factory-parent
+    for name in $components; do check_component "$name"; done
     [[ "$fail" -eq 0 ]] && echo "release notes: OK"
     exit "$fail"
     ;;
   --tags)
-    for name in java-pipeline factory-parent; do
+    for name in $components; do
       version="$(version_of "$name")"
       [[ -n "$version" ]] || { problem "$name: no version found"; exit 1; }
       echo "$name-v$version"

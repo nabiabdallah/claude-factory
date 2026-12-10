@@ -9,8 +9,10 @@ of unattended maintenance. After that: apps first (ADR 0037). The factory change
 gap or a defect blocks one.
 
 ## Blocked on the owner (first)
-- **C1 step 3, since 2026-11-15:** create the Oracle VM and the status token ([CLUSTER.md](CLUSTER.md) §1–2,
-  about 20 minutes). Then say so; a session runs step 4.
+- **C1 step 3, since 2026-11-15:** the cluster VM and the status token ([CLUSTER.md](CLUSTER.md) §1–2). On
+  2026-12-01 the first VM came up with Oracle Linux and a key this machine doesn't hold; it is being recreated
+  with Ubuntu at 2 OCPUs / 12 GB, and Frankfurt reported "Out of host capacity" (the runbook covers both). Once
+  it is up, say so; a session runs step 4.
 - **Next applications:** name 1–3, one line each; a session turns them into `factory:spec` issues.
 
 ## Next
@@ -25,10 +27,11 @@ gap or a defect blocks one.
 | # | Step | Status |
 |---|---|---|
 | B7 (one check left) | Maintenance agent and decision inbox | Done when a stopped run shows in inbox issue #36 |
-| C1 (step 3 is the owner's) | A real cluster | Steps 1–2 built; see "Blocked on the owner" |
+| C1 (step 3 is the owner's) | A real cluster | Steps 1–2 built; templates sized for the shared test cluster (java-pipeline 0.23.2) |
 
-Dropped until an application needs them (ADR 0037): A4, A5 (except the light version), A6, and web-pipeline
-F2–F6 ([plans/frontend-pipeline.md](plans/frontend-pipeline.md); F0 and F1 are built).
+Built: A1–A3, B0–B6, web-pipeline F0–F3 (web-pipeline 0.2.0, ADR 0035). Dropped until an application needs them
+(ADR 0037): A4, A5 (except the light version), A6, and F4–F6 (contract, OIDC login, acceptance;
+[plans/frontend-pipeline.md](plans/frontend-pipeline.md)).
 
 ## Applications
 | App | State | Open |
@@ -37,6 +40,8 @@ F2–F6 ([plans/frontend-pipeline.md](plans/frontend-pipeline.md); F0 and F1 are
 | demo-service | Factory test bed | — |
 
 ## Owner's to-dos (not blocking)
+- If not done since F2 merged: re-apply the tag rulesets with `ci/protect-repo.sh` (factory mode, as for ADR 0036)
+  so `web-pipeline-v*` tags get the same protection as the others.
 - Update the local plugin (`/plugin`), still at 0.9.1.
 - Set the noreply commit email in the local clones (`git config user.email
   99053318+nabiabdallah@users.noreply.github.com`); the sandbox can't write `.git/config`.

@@ -9,7 +9,8 @@ root="$(pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/release-notes-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 files=(ci/check-release-notes.sh plugins/java-pipeline/.claude-plugin/plugin.json plugins/java-pipeline/CHANGELOG.md
-  parents/factory-parent/pom.xml parents/factory-parent/CHANGELOG.md)
+  parents/factory-parent/pom.xml parents/factory-parent/CHANGELOG.md
+  plugins/web-pipeline/.claude-plugin/plugin.json plugins/web-pipeline/CHANGELOG.md)
 fails=0
 
 fresh() {
@@ -34,6 +35,7 @@ expect() { # expect pass|fail <description> [args...]
   cd "$root"
 }
 plugin_version() { sed -n 's/^ *"version": "\(.*\)",$/\1/p' plugins/java-pipeline/.claude-plugin/plugin.json; }
+web_version() { sed -n 's/^ *"version": "\(.*\)",$/\1/p' plugins/web-pipeline/.claude-plugin/plugin.json; }
 parent_version() { sed -n '/<artifactId>factory-parent<\/artifactId>/{n;s|.*<version>\(.*\)</version>.*|\1|p}' parents/factory-parent/pom.xml; }
 
 fresh
@@ -69,6 +71,17 @@ fi
 fresh
 v="$(parent_version)"
 expect pass "release tag factory-parent-v$v matches" --tag "factory-parent-v$v"
+
+fresh
+sed -i 's/^\( *"version": "\)[^"]*/\19.9.9/' plugins/web-pipeline/.claude-plugin/plugin.json
+expect fail "web-pipeline version bumped without a changelog section"
+
+fresh
+v="$(web_version)"
+expect pass "release tag web-pipeline-v$v matches" --tag "web-pipeline-v$v"
+
+fresh
+expect fail "release tag for another web-pipeline version" --tag "web-pipeline-v0.0.1"
 
 fresh
 expect fail "release tag for another version" --tag "java-pipeline-v0.0.1"

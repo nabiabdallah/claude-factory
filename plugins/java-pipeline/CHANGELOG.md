@@ -5,6 +5,24 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.2] - 2026-12-01
+
+- Changed: both templates are sized for a small shared test cluster (factory ADR 0034, amendment of 2026-12-01):
+  requests 100m CPU and 384Mi memory per pod (were 250m and 512Mi; the memory limit stays 768Mi), and prod runs
+  one replica (was three). Six or more services now fit on the Always Free VM instead of one or two.
+
+**Upgrading:** optional. To fit more services on the cluster, make the same change in
+`deploy/k8s/base/deployment.yaml` (`resources.requests`) and `deploy/k8s/overlays/prod/kustomization.yaml`
+(`count: 1`) in a reviewed PR, and set `ref` to `java-pipeline-v0.23.2`.
+
+## [0.23.1] - 2026-11-29
+
+- Changed: both templates build on factory-parent 2.2.0 (Spring Boot 4.2.0, Maven 3.10.2, JaCoCo 0.8.16,
+  Spotless 3.12.0, the current distroless base). New projects start on it.
+
+**Upgrading:** nothing to copy. Existing services get factory-parent 2.2.0 through their Dependabot PR; set `ref`
+to `java-pipeline-v0.23.1` to pin this release.
+
 ## [0.23.0] - 2026-11-15
 
 - Changed: the unattended runner (`factory-run.sh`) is no longer tied to Java. A project may say in

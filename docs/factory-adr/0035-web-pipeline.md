@@ -58,6 +58,44 @@ The owner approved the plan with all seven recommendations on 2026-11-15, and sa
   ignoring the CVEs with an expiry until `nginx-unprivileged` catches up (rejected on 2026-11-17 as well), and
   leaving CI red until then.
 
+- **F2 before A5 (amendment, 2026-11-29, owner's choice):** the plugin's agents, skills and hooks are built now,
+  and A5 (domain rules out of the agents) stays deferred under ADR 0029. The plan's worry was that the web agents
+  would copy java-pipeline's banking checks or diverge from them. They do neither: the web agents carry only the
+  web stack's rules (layering, screen states, browser security, accessibility, build rules), and each says that
+  rules about the product's domain come from the project's `CLAUDE.md` and ADRs. The template's `CLAUDE.md` has a
+  "Product rules" section for them. So A5, when it comes, changes java-pipeline only; the web agents already
+  follow the shape it aims for. Also in F2: a fourth agent, `accessibility-reviewer`, runs beside the
+  code-reviewer in `new-feature`; the hooks act only in a project whose `package.json` has a `verify` script, so
+  both plugins can be enabled in one session; `new-project` pins `web-pipeline-vX.Y.Z` like the Java one, and
+  the release tooling, the tag rulesets in `ci/protect-repo.sh` and `release-plugin.yml` know the new component.
+  Not in F2: `factory-run.sh`, `factory-feature.yml` and `.github/factory.conf` in the web template. The
+  unattended runs need Node in the gate job, and F6 adds them with the run that proves them.
+  Rejected: A5 first (it is deferred, and nothing in the web agents depends on it), and copying the Java agents
+  with the banking checks removed (they would still be written for a backend).
+
+- **Deploy (amendment, 2026-11-29, step F3):** a web project deploys the way a Java service does (ADRs 0012,
+  0034): staging and prod overlays pinned to a commit on `main`, the same `check-deploy.sh`, `deploy.sh`,
+  `promote.yml`, `post-deploy.yml` and `ci-tools.sh`, byte for byte (`ci/check-supply-chain.sh` compares them), so
+  one fix reaches both pipelines. With no migrations, every promotion is a rolling update. What is the UI's own:
+  - **Content-Security-Policy, strict:** `default-src 'self'`, no inline code, no `eval`, no framing
+    (`frame-ancestors 'none'`), `connect-src 'self'`: the browser calls the API on the same origin, which the
+    ingress routes to the service. Sent with the other security headers from one file, `security-headers.conf`,
+    included in every location (nginx drops server-level headers in a location that sets its own), so 404s and the
+    probe carry them too. The build fails on inline code in `index.html`. A new origin (the identity provider of
+    F5, a CDN) is a reviewed change to that file with an ADR. HSTS is left to the ingress, which terminates TLS.
+  - **Pods:** uid 101, read-only root filesystem with emptyDirs for `/tmp` and `/var/cache/nginx`, no
+    capabilities, probes on `/healthz`, and a NetworkPolicy that denies all egress, DNS included: the pods serve
+    files and call nothing.
+  - **Image:** built with Docker Buildx, amd64 and arm64 (QEMU for the arm64 `RUN` step), scanned per platform on
+    every run, pushed on `main` as one index, signed keylessly with the SBOM from `npm sbom --omit=dev` attested.
+    Two new actions, `docker/setup-qemu-action` and `docker/setup-buildx-action`, pinned by SHA: Buildx is the
+    only way to build one multi-platform image from a Dockerfile, and the runner has no arm64 emulation without
+    QEMU. Provenance attestations are off (`--provenance=false`), as Jib's images carry none either; the cosign
+    signature and SBOM are the record.
+  Rejected: a nonce-based CSP (needs a server that rewrites each answer; a static bundle has no inline code to
+  allow), a CSP `<meta>` tag in `index.html` (can't set `frame-ancestors`, and doesn't cover other answers), and
+  arm64 runners (not available to private repositories on every plan).
+
 ## Alternatives considered
 The plan lists one per choice (Next.js or Vue; a monorepo; a static host; MUI; a backend-for-frontend; hand-written
 fetch calls; end-to-end tests against the real service). For the runner:
@@ -75,4 +113,4 @@ fetch calls; end-to-end tests against the real service). For the runner:
   VM exists.
 
 ## Amendment (2026-12-10)
-Amended by [ADR 0037](0037-apps-first-and-lighter-process.md): F2–F6 leave the roadmap until an application needs a UI; F0 and F1 stay.
+Amended by [ADR 0037](0037-apps-first-and-lighter-process.md): F4–F6 leave the roadmap until an application needs them; F0–F3 are built.

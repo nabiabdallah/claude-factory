@@ -23,7 +23,7 @@ while IFS= read -r line; do
 done < <(grep -HnE '^FROM ' plugins/web-pipeline/templates/*/Dockerfile | grep -vE '^[^:]+:[0-9]+:FROM [^[:space:]]+@sha256:[0-9a-f]{64}(\s|$)' || true)
 
 # 3. Downloaded tools are pinned by version and sha256.
-for t in plugins/java-pipeline/templates/*; do
+for t in plugins/*/templates/*; do
   tools="$t/.github/scripts/ci-tools.sh"
   [[ -f "$tools" ]] || { problem "$t: no .github/scripts/ci-tools.sh"; continue; }
   for tool in cosign trivy kubeconform; do
@@ -41,6 +41,24 @@ for t in plugins/java-pipeline/templates/*; do
   grep -qE 'cosign sign ' <<<"$flat" || problem "$ci: pushed image is not signed"
   grep -qE 'cosign attest .*cyclonedx' <<<"$flat" || problem "$ci: SBOM is not attested to the image"
   grep -qE 'id-token: write' <<<"$flat" || problem "$ci: keyless signing needs id-token: write"
+done
+
+# 4b. The web templates (factory ADR 0035, step F3): the image of each platform is scanned on every run; on main
+#     both platforms are pushed, signed and attested; and the deploy files are the Java templates' own, unchanged.
+for t in plugins/web-pipeline/templates/*; do
+  ci="$t/.github/workflows/ci.yml"
+  flat=$(tr -s '\n' ' ' < "$ci" | sed 's/\\ / /g')
+  grep -qE 'docker buildx build --platform "linux/\$arch" .*--output "type=oci' <<<"$flat" || problem "$ci: no per-platform image to scan"
+  grep -qE 'trivy image --input .*--exit-code 1' <<<"$flat" || problem "$ci: no Trivy scan of the image that fails the build"
+  grep -qE 'docker buildx build --platform linux/amd64,linux/arm64 .*--push' <<<"$flat" || problem "$ci: the image job does not push linux/amd64 and linux/arm64"
+  grep -qE 'cosign sign --yes --recursive ' <<<"$flat" || problem "$ci: pushed image is not signed"
+  grep -qE 'cosign attest .*cyclonedx' <<<"$flat" || problem "$ci: SBOM is not attested to the image"
+  grep -qE 'id-token: write' <<<"$flat" || problem "$ci: keyless signing needs id-token: write"
+  for f in scripts/deploy.sh scripts/check-deploy.sh scripts/ci-tools.sh workflows/promote.yml workflows/post-deploy.yml; do
+    cmp -s "plugins/java-pipeline/templates/skeleton/.github/$f" "$t/.github/$f" \
+      || problem "$t/.github/$f differs from the Java skeleton's (they are one file, kept identical)"
+  done
+  [[ -x "$t/.github/scripts/deploy.sh" && -x "$t/.github/scripts/check-deploy.sh" ]] || problem "$t: deploy scripts are not executable"
 done
 
 # 5. The unattended feature run (factory ADR 0018): pinned CLI, no write token within the agent's reach, issue

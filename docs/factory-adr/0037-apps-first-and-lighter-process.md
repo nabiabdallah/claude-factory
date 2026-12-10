@@ -5,15 +5,16 @@
 - Deciders: Noel Abi Abdallah
 - Amends: [ADR 0017](0017-autonomous-mode.md) (plans for work outside the queue),
   [ADR 0029](0029-scope-freeze-and-definition-of-done.md) (what comes after done),
-  [ADR 0035](0035-web-pipeline.md) (F2–F6)
+  [ADR 0035](0035-web-pipeline.md) (F4–F6)
 
 ## Context
-Five and a half weeks in (first commit 2026-11-02), the factory has 36 ADRs, 13 workflows, 22 CI scripts and
+Five and a half weeks in (first commit 2026-11-02), the factory has 36 ADRs, 13 workflows, 21 CI scripts and
 about 10.6k lines of shell and YAML, and it has built one real application (market-rates, two specs). A review on
 2026-12-10 found the work slow for reasons that aren't the agents:
-- **The critical path waited on the owner, unflagged.** C1 step 3 (create the VM, about 20 minutes) has waited
-  since 2026-11-15. Activity went sideways (the frontend pipeline, dependency churn): about 90 commits from
-  2 to 17 November, five from 18 November to 10 December, mostly bots.
+- **The critical path waited on the owner, unflagged.** C1 step 3 (create the VM) has waited since 2026-11-15;
+  the first attempt on 2026-12-01 needs redoing and Oracle's EU region is short of capacity. Meanwhile the work
+  went sideways: about 90 commits from 2 to 17 November, then mostly the frontend pipeline (F2, F3) and
+  dependency updates, none of which moves the definition of done.
 - **Machinery ahead of use.** Risk tiers, auto-merge, the chain, the ledger and the inbox exist; the ledger holds
   one unattended run.
 - **Ceremony per step.** Plan file, the owner's OK, ADR, roadmap update, PR, CI, merge, tag, one step per session.
@@ -25,7 +26,7 @@ about 10.6k lines of shell and YAML, and it has built one real application (mark
 The owner approved these on 2026-12-10.
 - **Apps first.** After C1's acceptance the factory gets no planned feature work. A factory change is made when a
   real application hits a gap (as ADR 0033 was) or a defect blocks one; the PR names the application and the gap.
-- **The queue shrinks.** A4, A5, A6 and F2–F6 leave the roadmap. Their ADRs and `docs/plans/frontend-pipeline.md`
+- **The queue shrinks.** A4, A5, A6 and F4–F6 leave the roadmap (F0–F3 are built). Their ADRs and `docs/plans/frontend-pipeline.md`
   stay as the record, to be picked up when an application needs them. One exception is expected: a light A5
   (banking checks moved into a project profile) before the factory builds a second, non-finance domain.
 - **New applications start from issues, not sessions:** `new-service.yml`, then an issue labelled `factory:spec`,

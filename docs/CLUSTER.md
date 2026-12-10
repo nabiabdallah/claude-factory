@@ -20,8 +20,12 @@ env=staging`, then `prod`, in the service's repository, and merge the pull reque
 failed" issue.
 
 In the Oracle Cloud console, in your home region: **Compute → Instances → Create instance**.
-- **Image:** Canonical Ubuntu 24.04 (the aarch64 build; it is chosen with the shape).
-- **Shape:** Ampere, `VM.Standard.A1.Flex`, 4 OCPUs, 24 GB. That is the whole Always Free allowance.
+- **Shape first:** Ampere, `VM.Standard.A1.Flex`, 2 OCPUs, 12 GB. That fits the Always Free allowance whether or
+  not Oracle's reported 2026 cut (from 4 OCPUs and 24 GB) applies to your account, and holds six or more services
+  at the templates' sizes (ADR 0034, amendment of 2026-12-01).
+- **Then the image:** **Change image → Ubuntu → Canonical Ubuntu 24.04**, the aarch64 build, and **Select image**.
+  The console's default is Oracle Linux, which `bootstrap.sh` doesn't support; check the image card says Ubuntu
+  before you create the instance. Choosing the image before the shape can make the console fall back to the default.
 - **Networking:** the default virtual cloud network and a public IPv4 address. Leave the security list as it is:
   it lets in SSH (22) and nothing else.
 - **SSH keys:** upload your public key.
@@ -29,8 +33,10 @@ In the Oracle Cloud console, in your home region: **Compute → Instances → Cr
 - **Advanced options → Management → Cloud-init script:** paste the content of
   [`cluster/cloud-init.yaml`](../cluster/cloud-init.yaml).
 
-If the console says "Out of host capacity", try again later or in another availability domain; upgrading the
-account to Pay As You Go (still free within the allowance) usually ends it, and stops Oracle reclaiming an idle VM.
+If the console says "Out of host capacity", try another availability domain (the **Placement** section) or again
+later. Upgrading the account to Pay As You Go usually ends it, and stops Oracle reclaiming an idle VM; the Always
+Free resources stay free. Add a budget with an alert at 1 € (Billing → Budgets) so any charge shows at once, and
+when you terminate an instance, delete its boot volume (it counts against the free storage).
 
 **Check** (about five minutes after it starts):
 ```bash
