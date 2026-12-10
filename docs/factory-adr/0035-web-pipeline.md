@@ -111,3 +111,6 @@ fetch calls; end-to-end tests against the real service). For the runner:
 - Negative: two pipelines double the release and upgrade work until template drift is automated (ADR 0032).
 - Negative: the scope freeze of ADR 0029 is loosened a second time; C1's acceptance still comes first when the
   VM exists.
+
+## Amendment (2026-12-10)
+Amended by [ADR 0037](0037-apps-first-and-lighter-process.md): F4–F6 leave the roadmap until an application needs them; F0–F3 are built.

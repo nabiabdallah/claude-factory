@@ -38,3 +38,6 @@ is a long list of steps, and the owner wants to trigger a step and come back to 
 - Negative: until those rulesets exist, "never merge" is a rule the agent follows, not one GitHub enforces.
 - Negative: a wrong plan is found at PR review, after the work is done, instead of before it.
 - Negative: in a cloud session factory CI is the only build check, so each fix costs a CI round trip.
+
+## Amendment (2026-12-10)
+Amended by [ADR 0037](0037-apps-first-and-lighter-process.md): work outside the queue needs a plan file and the owner's OK only for a new plugin or template, the cluster, the guardrails or the never list; otherwise the PR description is the plan. A session may carry more than one step.

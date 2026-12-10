@@ -52,3 +52,6 @@ The owner froze the scope on 2026-11-14.
 - The owner approved the frontend plan and said to start now ([ADR 0035](0035-web-pipeline.md)): the cluster's VM
   is waiting for capacity at Oracle, and that wait is as idle as the maintenance week would be. C1's acceptance
   still comes first once the VM exists.
+
+## Amendment (2026-12-10)
+Amended by [ADR 0037](0037-apps-first-and-lighter-process.md): after done, apps first; A4, A5 (except a light version) and A6 leave the roadmap until an application needs them.
