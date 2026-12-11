@@ -62,9 +62,11 @@ for t in plugins/web-pipeline/templates/*; do
 done
 
 # 5. The unattended feature run (factory ADR 0018): pinned CLI, no write token within the agent's reach, issue
-#    text never on a command line, and both templates carry the same runner.
+#    text never on a command line, and every template carries the same runner: the Java ones and, since F6, the
+#    web skeleton. Risk tiers, the reviewer and Jib are the Java templates' only.
 first=""
-for t in plugins/java-pipeline/templates/*; do
+for t in plugins/java-pipeline/templates/* plugins/web-pipeline/templates/skeleton; do
+  java=0; [[ "$t" == plugins/java-pipeline/* ]] && java=1
   wf="$t/.github/workflows/factory-feature.yml"; runner="$t/.github/scripts/factory-run.sh"
   flat_ci=$(tr -s '\n' ' ' < "$t/.github/workflows/ci.yml")
   [[ -f "$wf" && -x "$runner" ]] || { problem "$t: no factory-feature.yml or executable factory-run.sh"; continue; }
@@ -86,7 +88,8 @@ for t in plugins/java-pipeline/templates/*; do
   grep -q "GH_TOKEN: [$][{][{] steps.app.outputs.token || secrets.FACTORY_PR_TOKEN || github.token [}][}]" "$wf" || problem "$wf: the publish job doesn't open the pull request as the App"
   # ADR 0033: the review job holds the Claude credential only; the App's key reaches only the merge job's token action.
   rw="$t/.github/workflows/factory-review.yml"
-  if [[ -f "$rw" && -x "$t/.github/scripts/risk-tier.sh" && -f "$t/.github/workflows/risk-tier.yml" ]]; then
+  if [[ $java -eq 0 ]]; then :
+  elif [[ -f "$rw" && -x "$t/.github/scripts/risk-tier.sh" && -f "$t/.github/workflows/risk-tier.yml" ]]; then
     review_job=$(sed -n '/^  review:/,/^  comment:/p' "$rw")
     ! grep -qE 'GH_TOKEN|github\.token|secrets\.FACTORY_APP|: write\b' <<<"$review_job" || problem "$rw: the review job holds a GitHub token, the App or a write permission"
     [[ "$(grep -c 'FACTORY_APP_KEY' "$rw")" == "$(grep -cE "^      FACTORY_APP: [$][{][{] secrets[.]FACTORY_APP_KEY != '' [}][}]$|^          private-key: [$][{][{] secrets[.]FACTORY_APP_KEY [}][}]$|^# .*FACTORY_APP_KEY" "$rw")" ]] \
@@ -107,9 +110,10 @@ for t in plugins/java-pipeline/templates/*; do
   else
     problem "$t: no promote.yml, post-deploy.yml and executable deploy.sh"
   fi
-  grep -q 'jib:build -Djib.from.platforms=linux/amd64,linux/arm64 -Djib.container.format=Docker ' <<<"$flat_ci" || problem "$t: the image job does not push linux/amd64 and linux/arm64 in Docker's manifest format (Jib builds no OCI index)"
+  [[ $java -eq 0 ]] || grep -q 'jib:build -Djib.from.platforms=linux/amd64,linux/arm64 -Djib.container.format=Docker ' <<<"$flat_ci" || problem "$t: the image job does not push linux/amd64 and linux/arm64 in Docker's manifest format (Jib builds no OCI index)"
   if [[ -z "$first" ]]; then first="$t"; else
     for f in scripts/risk-tier.sh workflows/risk-tier.yml workflows/factory-review.yml; do
+      [[ $java -eq 1 ]] || continue
       cmp -s "$first/.github/$f" "$t/.github/$f" || problem "$t/.github/$f differs from $first's"
     done
     for f in scripts/deploy.sh workflows/promote.yml workflows/post-deploy.yml; do

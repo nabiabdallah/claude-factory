@@ -10,12 +10,13 @@ Both ran on 2026-12-11 (see "Acceptance" below); the owner confirmed it the same
 changes only when an application hits a gap or a defect blocks one.
 
 ## Blocked on the owner (first)
-- Once the `web-skeleton` PR merges: run `new-service.yml` with `name=market-rates-web`, `template=web-skeleton`.
+- Once web-pipeline 0.3.0 is tagged: run `new-service.yml` with `name=market-rates-web`, `template=web-skeleton`
+  (it scaffolds from the latest tag, so earlier would give a repo without the runner).
 
 ## Next
 1. **market-rates-web** (owner, 2026-12-11): a UI for market-rates, no login for now. Two factory gaps first:
-   `new-service.yml` provisions only Java repos (PR: `web-skeleton` template, ADR 0024 amendment), and the web
-   template has no unattended runner (`factory-feature.yml`, deferred to F6 by ADR 0035). Then a `factory:spec`
+   `new-service.yml` provisions only Java repos (closed: `web-skeleton`, PR #76), and the web template has no
+   unattended runner (PR: web-pipeline 0.3.0, ADR 0035 amendment; provision after its tag). Then a `factory:spec`
    issue: a rates table from `GET /api/v1/rates` refreshing on a timer, a detail view from `/{id}`, loading, empty
    and error states; the ingress routes `/api` to market-rates (same origin, no CORS). F4 (typed contract) and F5
    (login) wait.

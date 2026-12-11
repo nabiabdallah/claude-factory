@@ -49,6 +49,9 @@ delete a test to get green; if a rule blocks you, stop and explain.
 - `/web-pipeline:intake <idea>` drafts a spec from `docs/specs/_template.md`; `/web-pipeline:new-feature <spec>`
   builds an approved one: plan, architect review, failing tests, code, `npm run verify`, code and accessibility
   review.
+- Unattended: label an issue `factory:spec` (or `factory:build` with an approved spec) and
+  `.github/workflows/factory-feature.yml` runs the same skills; `.github/factory.conf` says how this project is
+  built and which files only the owner changes.
 - The agents know the web stack, not this product. Rules about the product's domain (what data is sensitive, who
   may see what, business rules the screens must respect) go in this file or an ADR; the agents apply what is
   written here and invent none.

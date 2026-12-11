@@ -5,6 +5,16 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.4] - 2026-12-11
+
+- Changed: `factory-run.sh` reads an optional `prepare` command from `.github/factory.conf` and runs it before the
+  agent and before the gate's build (the web template uses `npm ci`). `factory-feature.yml` sets up Java only
+  where there is a `pom.xml`, and Node from `.nvmrc` where there is one, so one file serves both plugins.
+
+**Upgrading:** optional; a Java service behaves as before. To stay identical to the template, copy
+`.github/scripts/factory-run.sh` and `.github/workflows/factory-feature.yml`, and set `ref` to
+`java-pipeline-v0.23.4`.
+
 ## [0.23.3] - 2026-12-11
 
 - Changed: both templates build on factory-parent 2.2.1, whose base image fixes CVE-2026-136270 (glibc, HIGH).

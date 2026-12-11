@@ -28,6 +28,8 @@
 # committed on the base commit, never from the agent's tree. Without the file the values are these, a Java
 # service of the java-pipeline plugin:
 #   plugin=java-pipeline                  the plugin whose skills run, and whose release .claude/settings.json pins
+#   prepare=                              run before the agent and before the gate's build (e.g. npm ci): a command
+#                                         and its arguments, no shell syntax; none by default
 #   verify=./mvnw -B -q verify            the build that must be green: a command and its arguments, no shell syntax
 #   protected=.mvn/* mvnw mvnw.cmd src/test/resources/archunit.properties src/test/java/*/ArchitectureTest.java
 #                                         files only the owner changes, besides the ones every project protects
@@ -45,10 +47,17 @@ state="${FACTORY_STATE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/factory-run}"
 mkdir -p "$state"
 
 die() { echo "factory-run: $*" >&2; echo "$*" > "$state/failure"; exit 1; }
+prepare() { # prepare <commit>: the project's prepare command (factory.conf on that commit), if it has one
+  local cmd; cmd="$(conf "$1" prepare)"
+  [[ -n "$cmd" ]] || return 0
+  read -r -a prepare_cmd <<<"$cmd"
+  "${prepare_cmd[@]}" > "$state/prepare.log" 2>&1 || { tail -n 40 "$state/prepare.log" >&2; die "preparing the project ($cmd) failed"; }
+}
 conf() { # conf <commit> <key>: the project's value in .github/factory.conf as committed there, or the default
   local file line key value found=0
   case "$2" in
     plugin) value=java-pipeline ;;
+    prepare) value='' ;;
     verify) value='./mvnw -B -q verify' ;;
     protected) value='.mvn/* mvnw mvnw.cmd src/test/resources/archunit.properties src/test/java/*/ArchitectureTest.java' ;;
     tests) value=src/test ;;
@@ -60,8 +69,8 @@ conf() { # conf <commit> <key>: the project's value in .github/factory.conf as c
     [[ -n "$line" && "$line" != \#* ]] || continue
     key="${line%%=*}"
     case "$key" in
-      plugin|verify|protected|tests|build_file|build_weaken) ;;
-      *) die ".github/factory.conf: unknown line '$line' (keys: plugin, verify, protected, tests, build_file, build_weaken)" ;;
+      plugin|prepare|verify|protected|tests|build_file|build_weaken) ;;
+      *) die ".github/factory.conf: unknown line '$line' (keys: plugin, prepare, verify, protected, tests, build_file, build_weaken)" ;;
     esac
     [[ "$key" != "$2" ]] || { value="${line#*=}"; found=1; }
   done <<<"$file"
@@ -168,6 +177,7 @@ case "$phase" in
     git config user.name "${FACTORY_GIT_NAME:-github-actions[bot]}"
     git config user.email "${FACTORY_GIT_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
     git switch --quiet --create "$branch"
+    prepare HEAD
 
     export FACTORY_HEADLESS=1
     export FACTORY_REPORT="$state/report.md"
@@ -306,6 +316,7 @@ case "$phase" in
     # agent's code, so it runs in the gate job, which holds no token that can write. The publish job repeats the
     # checks above with FACTORY_GATE_BUILD=0 and builds nothing.
     if [[ "${FACTORY_GATE_BUILD:-1}" != 0 ]]; then
+      prepare "$base"
       read -r -a verify_cmd <<<"${FACTORY_VERIFY_CMD:-$verify}"
       if ! "${verify_cmd[@]}" > "$state/verify.log" 2>&1; then
         tail -n 60 "$state/verify.log" >&2

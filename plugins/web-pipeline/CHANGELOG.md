@@ -4,6 +4,23 @@ All notable changes to the web-pipeline plugin. Format: [Keep a Changelog](https
 versions follow [Semantic Versioning](https://semver.org/). Each release is tagged `web-pipeline-vX.Y.Z` (factory
 ADR 0015).
 
+## [0.3.0] - 2026-12-11
+
+Unattended runs (factory ADR 0035, the build half of step F6), for market-rates' UI.
+
+- Template: `.github/workflows/factory-feature.yml`, `factory-chain.yml` and `.github/scripts/factory-run.sh`, the
+  same files as java-pipeline's templates: label an issue `factory:spec` to draft a spec, merge it approved and
+  the build starts; the run ends in a pull request. Node comes from `.nvmrc`.
+- Template: `.github/factory.conf` tells the runner how: `npm ci`, then `npm run verify`. Owner-only files: `.nvmrc`,
+  `.npmrc`, the architecture, lint and TypeScript configs, `vite.config.ts` (the coverage floor), the bundle
+  budget, `Dockerfile`, `nginx.conf`, `security-headers.conf`. A run may not delete a test, redefine a build script
+  in `package.json` or add `--passWithNoTests`.
+- Not yet: risk tiers and the independent reviewer (`risk-tier.yml`, `factory-review.yml`): every pull request
+  waits for the owner.
+
+**Upgrading:** projects made from 0.2.0 copy the four files above from the template, then set `ref` to
+`web-pipeline-v0.3.0`.
+
 ## [0.2.0] - 2026-11-29
 
 Deploy (factory ADR 0035, step F3).

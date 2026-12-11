@@ -114,3 +114,20 @@ fetch calls; end-to-end tests against the real service). For the runner:
 
 ## Amendment (2026-12-10)
 Amended by [ADR 0037](0037-apps-first-and-lighter-process.md): F4–F6 leave the roadmap until an application needs them; F0–F3 are built.
+
+## Amendment (2026-12-11): unattended runs in the web template
+market-rates needs a UI (owner, 2026-12-11), so the build half of F6 comes back under ADR 0037. The web skeleton
+gets `factory-feature.yml`, `factory-chain.yml` and `factory-run.sh`, byte for byte the Java templates' files
+(`ci/check-supply-chain.sh` compares them), and a `.github/factory.conf`.
+- **One workflow, both stacks:** `factory-feature.yml` sets up Java where there is a `pom.xml` and Node from
+  `.nvmrc` where there is one.
+- **`prepare`, a new `factory.conf` key:** a command run before the agent and before the gate's build, never in
+  the publish job. The web template's is `npm ci --no-audit --no-fund`; Java has none. It runs the agent's
+  lockfile in the gate job, which holds no token that can write, as the build already does.
+- **What a UI run may not change:** `.nvmrc`, `.npmrc`, the architecture, lint and TypeScript configs,
+  `vite.config.ts` (the coverage floor), the bundle budget, `Dockerfile`, `nginx.conf`, `security-headers.conf`;
+  no test deleted; no line in `package.json` that redefines a build script or adds `--passWithNoTests`. The
+  lockfile and dependencies stay open: features need them, and the gate's `npm audit` in CI judges them.
+- **Not yet:** risk tiers and the independent reviewer (ADR 0033) stay Java-only. `risk-tier.sh` is written for
+  Maven and java-pipeline's reviewer; every UI pull request waits for the owner until an app needs more.
+- F6's acceptance is market-rates-web's first `factory:spec` → `factory:build` run ending in a merged PR.
