@@ -1,6 +1,7 @@
 name: New service
 
-# Provisions a service repo in one run (factory ADR 0024): scaffold from the latest java-pipeline release, create
+# Provisions a service repo in one run (factory ADR 0024): scaffold from the latest release of the template's plugin
+# (java-pipeline, or web-pipeline for web-skeleton, a UI), create
 # the public repo, set its secrets and labels, add the factory's App, apply the guardrails.
 # Needs: the `provisioning` environment (deployment branches: main only) holding the secret FACTORY_ADMIN_TOKEN,
 # a fine-grained token of the owner's (all repositories: Administration, Contents, Secrets, Dependabot secrets,
@@ -14,14 +15,14 @@ on:
         description: "Service name, kebab-case (e.g. customer-service)"
         required: true
       package:
-        description: "Base Java package (e.g. com.example.customers)"
-        required: true
+        description: "Base Java package (e.g. com.example.customers); empty for web-skeleton"
+        required: false
       template:
         description: "Template"
         required: true
         default: skeleton
         type: choice
-        options: [skeleton, payments-example]
+        options: [skeleton, payments-example, web-skeleton]
 
 permissions:
   contents: read
@@ -58,16 +59,29 @@ jobs:
           GH_TOKEN: ${{ secrets.FACTORY_ADMIN_TOKEN }}
 
       # New projects get the latest released plugin and pin it (ADR 0015), never an untagged main.
-      - name: Check out the latest java-pipeline release
+      - name: Check out the latest release of the template's plugin
         id: release
         run: |
-          tag=$(git tag -l 'java-pipeline-v*' --sort=-v:refname | head -n 1)
-          [[ -n "$tag" ]] || { echo "::error::no java-pipeline release tag"; exit 1; }
+          plugin=java-pipeline; [[ "$TEMPLATE" != web-skeleton ]] || plugin=web-pipeline
+          tag=$(git tag -l "$plugin-v*" --sort=-v:refname | head -n 1)
+          [[ -n "$tag" ]] || { echo "::error::no $plugin release tag"; exit 1; }
           git worktree add --detach "$RUNNER_TEMP/release" "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Release: $tag" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$plugin" == web-pipeline ]]; then
+            node=$(tr -d '[:space:]' < "$RUNNER_TEMP/release/plugins/web-pipeline/templates/skeleton/.nvmrc")
+            [[ "$node" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "::error::no Node version in the template's .nvmrc"; exit 1; }
+            echo "node=$node" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The UI's new-project.sh runs npm ci and npm run verify with the template's Node.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.template == 'web-skeleton'
+        with:
+          node-version: ${{ steps.release.outputs.node }}
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: inputs.template != 'web-skeleton'
         with:
           distribution: temurin
           java-version: '21'
@@ -92,7 +106,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
 
-      - name: Scaffold (new-project.sh from the release; ./mvnw verify green)
+      - name: Scaffold (new-project.sh from the release; ./mvnw verify or npm run verify green)
         run: .github/scripts/new-service.sh scaffold
         env:
           RELEASE_DIR: ${{ runner.temp }}/release

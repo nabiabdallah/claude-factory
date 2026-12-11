@@ -39,6 +39,12 @@ GitHub's documentation lists `POST /user/repos`, Actions and Dependabot secrets,
   protected. The B2a run showed that template workflows had slipped through.
 - Tested by `ci/test-new-service.sh` (fake `gh`, a stand-in `new-project.sh`, a local remote).
 
+- **Web UIs (amendment, 2026-12-11):** the `web-skeleton` template provisions a UI repo (ADR 0035) from the latest
+  `web-pipeline-v*` release: no package, Node from the template's `.nvmrc`, the same secrets, labels, App and
+  `protect-repo.sh service` (its CI jobs are also `verify` and `manifests`). Needed by market-rates' UI, the first
+  application with a frontend. The `app` phase still needs `factory-feature.yml`, which the web template gets
+  with its unattended runner (F6).
+
 ## Alternatives considered
 - **A GitHub organisation, so the App could create repos:** no user token at all, but it moves the repos and breaks
   the marketplace and package references (ADR 0020). Revisit if more people join.

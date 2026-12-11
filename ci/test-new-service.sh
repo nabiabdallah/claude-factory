@@ -27,6 +27,22 @@ git init -q -b main && git add -A && git -c user.name=t -c user.email=t@example.
 echo "new-project: created $root/$name"
 SH
 chmod +x "$rel/new-project.sh"
+# The web-pipeline stand-in takes no package and pins web-pipeline-v* (factory ADR 0024, web amendment).
+wrel="$work/release/plugins/web-pipeline/skills/new-project/scripts"; mkdir -p "$wrel"
+cat > "$wrel/new-project.sh" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ "$1" == --template && "$2" == skeleton && $# -eq 4 ]] || { echo "bad args: $*" >&2; exit 9; }
+name="$3" root="$4"
+[[ "${FAKE_SCAFFOLD:-ok}" != fail ]] || { echo "verify red" >&2; exit 1; }
+mkdir -p "$root/$name/.claude"; cd "$root/$name"
+ref='web-pipeline-v0.2.0'; [[ "${FAKE_SCAFFOLD:-ok}" != javapin ]] || ref='java-pipeline-v0.19.0'
+printf '{"extraKnownMarketplaces":{"claude-factory":{"source":{"ref":"%s"}}}}\n' "$ref" > .claude/settings.json
+echo web > README.md
+git init -q -b main && git add -A && git -c user.name=t -c user.email=t@example.invalid commit -qm "chore: create $name"
+echo "new-project: created $root/$name"
+SH
+chmod +x "$wrel/new-project.sh"
 
 mkdir -p "$work/bin"
 cat > "$work/bin/gh" <<'SH'
@@ -76,6 +92,9 @@ fresh; NAME=payments-service expect_fail "check refuses payments-service" "reser
 fresh; PACKAGE=example expect_fail "check refuses a one-part package" "package must" run check
 fresh; PACKAGE='com.Example.x' expect_fail "check refuses an uppercase package" "package must" run check
 fresh; TEMPLATE=other expect_fail "check refuses an unknown template" "template must" run check
+fresh; TEMPLATE=web-skeleton PACKAGE= expect_ok "check passes a web UI without a package" run check
+fresh; TEMPLATE=web-skeleton PACKAGE='a;b' expect_ok "check ignores the package of a web UI" run check
+fresh; TEMPLATE=skeleton PACKAGE= expect_fail "check needs a package for a Java service" "PACKAGE is not set" run check
 fresh; touch "$FAKE_GH/exists"; expect_fail "check refuses an existing repo" "already exists" run check
 fresh; touch "$FAKE_GH/bad-token"; expect_fail "check stops on a token GitHub rejects" "admin token doesn't work" run check
 fresh; echo someone-else > "$FAKE_GH/login"; expect_fail "check stops on another account's token" "belongs to 'someone-else'" run check
@@ -86,6 +105,10 @@ fresh; expect_ok "scaffold makes a committed, pinned project" run scaffold
 fresh; FAKE_SCAFFOLD=fail expect_fail "scaffold stops when new-project.sh fails" "new-project.sh failed" run scaffold
 fresh; FAKE_SCAFFOLD=unpinned expect_fail "scaffold refuses an unpinned project" "not pinned" run scaffold
 fresh; RELEASE_DIR="$work/nowhere" expect_fail "scaffold needs the release" "no new-project.sh" run scaffold
+fresh; TEMPLATE=web-skeleton PACKAGE= expect_ok "scaffold makes a web UI from the web-pipeline release" run scaffold
+grep -qx web "$FACTORY_STATE/projects/demo/README.md" && ok "the web UI came from web-pipeline's new-project.sh" || bad "web scaffold used the wrong script"
+fresh; TEMPLATE=web-skeleton PACKAGE= FAKE_SCAFFOLD=javapin expect_fail "scaffold refuses a web UI pinned to java-pipeline" "not pinned" run scaffold
+fresh; TEMPLATE=web-skeleton PACKAGE= FAKE_SCAFFOLD=fail expect_fail "scaffold stops when the web new-project.sh fails" "new-project.sh failed" run scaffold
 
 # --- create
 fresh; expect_fail "create needs a scaffold first" "nothing scaffolded" run create
@@ -93,6 +116,9 @@ fresh; run scaffold; expect_ok "create makes the repo and pushes main" run creat
 grep -qx 'api --method POST user/repos -f name=demo -F private=false -f description=Service built by claude-factory (java-pipeline) --jq .full_name' "$FAKE_GH/calls" \
   && ok "the repo is created public" || bad "create call: $(grep user/repos "$FAKE_GH/calls")"
 git --git-dir="$FACTORY_PUSH_URL" rev-parse -q --verify refs/heads/main >/dev/null && ok "main pushed" || bad "main not pushed"
+fresh; export TEMPLATE=web-skeleton PACKAGE=; run scaffold; expect_ok "create makes a web UI repo" run create
+grep -q 'description=UI built by claude-factory (web-pipeline)' "$FAKE_GH/calls" && ok "the web repo says web-pipeline" || bad "web create call: $(grep user/repos "$FAKE_GH/calls")"
+export TEMPLATE=skeleton PACKAGE=com.example.demo
 fresh; run scaffold; touch "$FAKE_GH/create-fails"; expect_fail "create stops when GitHub refuses" "could not create" run create
 
 # --- configure
