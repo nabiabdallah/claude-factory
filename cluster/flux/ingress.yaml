@@ -51,7 +51,8 @@ spec:
   values:
     image:
       digest: sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
-      versionOverride: v3.8.0
+    # The image's version, which the chart cannot read from a digest. A top-level key in the chart's schema.
+    versionOverride: v3.8.0
     global:
       checkNewVersion: false
       sendAnonymousUsage: false
