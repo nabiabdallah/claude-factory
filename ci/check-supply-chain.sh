@@ -41,6 +41,7 @@ for t in plugins/java-pipeline/templates/*; do
   grep -qE 'cosign sign ' <<<"$flat" || problem "$ci: pushed image is not signed"
   grep -qE 'cosign attest .*cyclonedx' <<<"$flat" || problem "$ci: SBOM is not attested to the image"
   grep -qE 'id-token: write' <<<"$flat" || problem "$ci: keyless signing needs id-token: write"
+  grep -qE 'retry cosign sign .*retry cosign attest ' <<<"$flat" || problem "$ci: signing is not retried (Rekor fails now and then)"
 done
 
 # 4b. The web templates (factory ADR 0035, step F3): the image of each platform is scanned on every run; on main
@@ -54,6 +55,7 @@ for t in plugins/web-pipeline/templates/*; do
   grep -qE 'cosign sign --yes --recursive ' <<<"$flat" || problem "$ci: pushed image is not signed"
   grep -qE 'cosign attest .*cyclonedx' <<<"$flat" || problem "$ci: SBOM is not attested to the image"
   grep -qE 'id-token: write' <<<"$flat" || problem "$ci: keyless signing needs id-token: write"
+  grep -qE 'retry cosign sign .*retry cosign attest ' <<<"$flat" || problem "$ci: signing is not retried (Rekor fails now and then)"
   for f in scripts/deploy.sh scripts/check-deploy.sh scripts/ci-tools.sh workflows/promote.yml workflows/post-deploy.yml; do
     cmp -s "plugins/java-pipeline/templates/skeleton/.github/$f" "$t/.github/$f" \
       || problem "$t/.github/$f differs from the Java skeleton's (they are one file, kept identical)"

@@ -4,6 +4,15 @@ All notable changes to the web-pipeline plugin. Format: [Keep a Changelog](https
 versions follow [Semantic Versioning](https://semver.org/). Each release is tagged `web-pipeline-vX.Y.Z` (factory
 ADR 0015).
 
+## [0.3.2] - 2026-12-11
+
+- Fixed: CI signs the image and attests its SBOM up to five times over about 8 minutes. Sigstore's public log fails
+  now and then (HTTP 500), and cosign gave up after two quick tries, failing the image job. The image job's
+  timeout goes from 20 to 30 minutes.
+
+**Upgrading:** copy the step "Sign the pushed index and its images, and attest the SBOM" and the image job's
+`timeout-minutes` from the template's `.github/workflows/ci.yml`.
+
 ## [0.3.1] - 2026-12-11
 
 - Changed: an unattended run may delete a test together with the code it tests (`Foo.test.tsx` with `Foo.tsx`,
