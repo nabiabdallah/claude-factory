@@ -1,0 +1,136 @@
+# market-rates-web, the UI of market-rates, on the cluster (factory ADR 0034): a namespace per environment, and
+# Flux applying each environment's overlay from the service's main branch. Merging a promotion pull request there
+# is the deploy.
+# Flux applies the overlays as the service account below, which can change these two namespaces and nothing
+# else: a merged pull request in the service's repository can't reach the rest of the cluster.
+# Pods must meet the "restricted" pod security standard, which the templates' Deployment does.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: market-rates-web-staging
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: market-rates-web-prod
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: market-rates-web
+  namespace: flux-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-market-rates-web
+  namespace: market-rates-web-staging
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin
+subjects:
+  - kind: ServiceAccount
+    name: market-rates-web
+    namespace: flux-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flux-market-rates-web
+  namespace: market-rates-web-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: admin
+subjects:
+  - kind: ServiceAccount
+    name: market-rates-web
+    namespace: flux-system
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: market-rates-web
+  namespace: flux-system
+spec:
+  interval: 1m
+  url: https://github.com/nabiabdallah/market-rates-web
+  ref:
+    branch: main
+  # Only deploy/ is fetched into the artifact.
+  ignore: |
+    /*
+    !/deploy/
+---
+# wait + timeout are the post-deploy check: the rollout counts once the new pods are ready, and fails after 5 min.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: market-rates-web-staging
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 2m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./deploy/k8s/overlays/staging
+  targetNamespace: market-rates-web-staging
+  serviceAccountName: market-rates-web
+  sourceRef:
+    kind: GitRepository
+    name: market-rates-web
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: market-rates-web-prod
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 2m
+  timeout: 5m
+  wait: true
+  prune: true
+  path: ./deploy/k8s/overlays/prod
+  targetNamespace: market-rates-web-prod
+  serviceAccountName: market-rates-web
+  sourceRef:
+    kind: GitRepository
+    name: market-rates-web
+---
+# The result of each rollout, as the commit status flux/market-rates-web-<env> on the commit Flux applied. The
+# service's post-deploy.yml turns a red one into an issue. The secret `github-status` (key `token`: a fine-grained
+# token with "Commit statuses: read and write" on the service repositories, nothing else) is created by the owner
+# on the VM; until it exists, rollouts happen and nothing is reported.
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Provider
+metadata:
+  name: market-rates-web-status
+  namespace: flux-system
+spec:
+  type: github
+  address: https://github.com/nabiabdallah/market-rates-web
+  secretRef:
+    name: github-status
+  commitStatusExpr: "'flux/' + event.involvedObject.name"
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Alert
+metadata:
+  name: market-rates-web-status
+  namespace: flux-system
+spec:
+  providerRef:
+    name: market-rates-web-status
+  eventSeverity: info
+  eventSources:
+    - kind: Kustomization
+      name: market-rates-web-staging
+    - kind: Kustomization
+      name: market-rates-web-prod

@@ -1,0 +1,78 @@
+# The cluster's one ingress controller (factory ADR 0034, amendment of 2026-12-11): Traefik, so that a UI and its
+# API share an origin (`/` to the UI, `/api` to the service; ADR 0035). Each service puts its own Ingress in its own
+# namespaces; Traefik joins those of one host into one site.
+# - Nothing is published: the Service is ClusterIP. Open a site with a port-forward (docs/CLUSTER.md §4).
+# - Ingress resources only: Traefik's CRDs, Gateway API and dashboard are off, so it reads Ingresses, Services and
+#   endpoints cluster-wide and nothing more. That cluster-wide read is the one exception to "a service is confined
+#   to its namespaces"; ci/check-cluster.sh allows exactly this release.
+# - Pinned by digest: the chart (OCI, ghcr.io) and the image (docker.io, multi-arch index). Bump both together,
+#   with the chart's appVersion, after reading its changelog.
+# - The namespace carries claude-factory/ingress=true: the services' NetworkPolicies admit traffic from it alone.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ingress
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    claude-factory/ingress: "true"
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: traefik
+  namespace: flux-system
+spec:
+  interval: 24h
+  url: oci://ghcr.io/traefik/helm/traefik
+  ref:
+    # chart 43.1.0 (Traefik v3.8.0)
+    digest: sha256:d7379651650a56289b52f3eaaed781e07349175312719e5b3fa260a6f6856a35
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: traefik
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 5m
+  targetNamespace: ingress
+  releaseName: traefik
+  chartRef:
+    kind: OCIRepository
+    name: traefik
+  install:
+    crds: Skip
+  upgrade:
+    crds: Skip
+  values:
+    image:
+      digest: sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+      versionOverride: v3.8.0
+    global:
+      checkNewVersion: false
+      sendAnonymousUsage: false
+    providers:
+      kubernetesIngress:
+        enabled: true
+      kubernetesCRD:
+        enabled: false
+      kubernetesGateway:
+        enabled: false
+    ingressClass:
+      enabled: true
+      isDefaultClass: true
+      name: traefik
+    ingressRoute:
+      dashboard:
+        enabled: false
+    service:
+      spec:
+        type: ClusterIP
+    ports:
+      websecure:
+        expose:
+          default: false

@@ -5,3 +5,5 @@ kind: Kustomization
 resources:
   - sync.yaml
   - market-rates.yaml
+  - market-rates-web.yaml
+  - ingress.yaml

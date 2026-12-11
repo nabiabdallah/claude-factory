@@ -13,9 +13,9 @@ changes only when an application hits a gap or a defect blocks one.
 - Nothing.
 
 ## Next
-1. **market-rates-web to the cluster:** the first image is pushed and signed once Sigstore's transparency log
-   recovers (it answered HTTP 500 on 2026-12-11; status page "Degraded"); then the ingress routes `/api` to
-   market-rates on the UI's origin, and a promotion puts the UI on staging.
+1. **market-rates-web to staging** ([plan](plans/market-rates-web-staging.md), approved 2026-12-11): the cluster
+   gets one ingress controller and registers the UI (this PR); then an Ingress in each app's staging overlay; then
+   the promotion once Sigstore lets the UI's first image be signed.
 2. **Runner gap seen on market-rates-web:** a run couldn't delete a test together with the code it replaces. Fixed
    in java-pipeline 0.23.5 / web-pipeline 0.3.1 (ADR 0018 amendment); market-rates-web takes the new runner and
    drops `src/features/home/` in one PR after the tag.

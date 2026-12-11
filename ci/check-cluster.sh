@@ -112,6 +112,34 @@ for o in of("Provider"):
     s = o["spec"]
     if s["type"] != "github" or s.get("secretRef") != {"name": "github-status"} or s.get("commitStatusExpr") != "'flux/' + event.involvedObject.name":
         bad.append(f"Provider {o['metadata']['name']}: must post flux/<name> to GitHub with the github-status secret")
+# The one ingress controller (ADR 0034, amendment of 2026-12-11): Traefik from a digest-pinned chart, reading
+# Ingresses only, published nowhere. It is the only thing here that runs with cluster-wide rights besides Flux.
+sha = lambda v: isinstance(v, str) and v.startswith("sha256:") and len(v) == 71
+releases, charts = of("HelmRelease"), of("OCIRepository")
+if of("HelmRepository"): bad.append("HelmRepository: charts come from OCI, pinned by digest")
+if [o["metadata"]["name"] for o in releases] != ["traefik"] or [o["metadata"]["name"] for o in charts] != ["traefik"]:
+    bad.append("exactly one HelmRelease and one OCIRepository, both 'traefik' (the ingress controller)")
+for o in charts:
+    s = o["spec"]
+    if s.get("url") != "oci://ghcr.io/traefik/helm/traefik" or set(s.get("ref", {})) != {"digest"} or not sha(s["ref"]["digest"]):
+        bad.append("OCIRepository traefik: Traefik's chart on ghcr.io, pinned by digest only")
+for o in releases:
+    s, v = o["spec"], o["spec"].get("values", {})
+    g = lambda *path: (lambda d: [d := (d or {}).get(k) for k in path][-1])(v)
+    checks = {
+        "chart from the OCIRepository traefik": s.get("chartRef") == {"kind": "OCIRepository", "name": "traefik"},
+        "into the namespace ingress": s.get("targetNamespace") == "ingress",
+        "no CRDs": s.get("install", {}).get("crds") == "Skip" and s.get("upgrade", {}).get("crds") == "Skip",
+        "image pinned by digest": sha(g("image", "digest")) and not g("image", "tag"),
+        "Ingress provider only": g("providers", "kubernetesIngress", "enabled") is True
+            and g("providers", "kubernetesCRD", "enabled") is False and g("providers", "kubernetesGateway", "enabled") is False,
+        "no dashboard": g("ingressRoute", "dashboard", "enabled") is False,
+        "published nowhere (ClusterIP)": g("service", "spec", "type") == "ClusterIP",
+        "no calls home": g("global", "checkNewVersion") is False and g("global", "sendAnonymousUsage") is False,
+    }
+    bad += [f"HelmRelease traefik: {k}" for k, good in checks.items() if not good]
+admitted = [o["metadata"]["name"] for o in of("Namespace") if o["metadata"].get("labels", {}).get("claude-factory/ingress") == "true"]
+if admitted != ["ingress"]: bad.append(f"only the namespace ingress may carry claude-factory/ingress=true (found {admitted})")
 if any(o["kind"] == "Secret" for o in objs): bad.append("a Secret is committed")
 if not services: bad.append("no service is registered")
 for b in bad: print("FAIL:", b)
