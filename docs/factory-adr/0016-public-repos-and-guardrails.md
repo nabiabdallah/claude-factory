@@ -28,7 +28,8 @@ owner's personal email as author.
   - Ruleset `release tags` (factory): `java-pipeline-v*` and `factory-parent-v*` can be created but not updated
     or deleted, with no bypass (projects pin them, ADR 0015).
   - Secret scanning with push protection; Dependabot alerts and security updates; private vulnerability reporting
-    (`SECURITY.md`); CodeQL default setup for Java and Actions.
+    (`SECURITY.md`); CodeQL default setup for the languages GitHub detects (amended 2026-12-11: it named Java and Actions, which
+    GitHub refuses for a repo without Java, such as a UI).
   - Actions: fork-PR workflows wait for approval for all outside contributors; the default workflow token is
     read-only; the factory keeps "Actions may create PRs" on for `base-image.yml` (ADR 0009).
   - It refuses a repo that isn't public.

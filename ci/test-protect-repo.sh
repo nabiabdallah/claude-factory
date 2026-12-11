@@ -94,9 +94,10 @@ for kind in factory service; do
   for p in vulnerability-alerts automated-security-fixes private-vulnerability-reporting; do
     check "$kind: PUT $p" "any(.[]; .method == \"PUT\" and .path == \"repos/acme/demo/$p\")" "$f"
   done
-  check "$kind: CodeQL default setup for Java and Actions" \
+  # No language list: GitHub scans the languages it finds, so a UI repo (no Java) is accepted too.
+  check "$kind: CodeQL default setup for every language GitHub detects" \
     'any(.[]; .path == "repos/acme/demo/code-scanning/default-setup" and .body.state == "configured"
-       and (.body.languages | sort) == ["actions", "java-kotlin"])' "$f"
+       and .body.query_suite == "default" and (.body | has("languages") | not))' "$f"
   check "$kind: fork PRs from every outside contributor need approval" \
     'any(.[]; .path == "repos/acme/demo/actions/permissions/fork-pr-contributor-approval"
        and .body.approval_policy == "all_external_contributors")' "$f"
