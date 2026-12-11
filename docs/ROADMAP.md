@@ -17,9 +17,9 @@ changes only when an application hits a gap or a defect blocks one.
 1. **market-rates-web to prod:** staging runs `1941fb9` since 2026-12-11 (factory #81, #82; market-rates #23,
    market-rates-web #5, #6), checked by the owner in a browser. Prod still says `unreleased`, so Flux shows
    `market-rates-web-prod` failed until the first prod promotion.
-2. **Signing stalls on Sigstore outages:** cosign gives up after 2 quick tries against Rekor, so a Rekor HTTP 500 fails
-   the image job; `1941fb9` went to staging unsigned (nothing checks signatures at deploy yet, ADR 0009). Retry the
-   signing step with backoff in both templates' CI; later, make promotion refuse an unsigned image.
+2. **Signing during Sigstore outages:** CI now retries the signing over about 8 minutes (java-pipeline 0.23.6,
+   web-pipeline 0.3.2); market-rates and market-rates-web take it. `1941fb9` went to staging unsigned (nothing
+   checks signatures at deploy yet, ADR 0009); later, make promotion refuse an unsigned image.
 3. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
    (factory #82 added a rule for that key only).
 4. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,

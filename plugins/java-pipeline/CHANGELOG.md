@@ -5,6 +5,15 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.6] - 2026-12-11
+
+- Fixed: CI signs the image and attests its SBOM up to five times over about 8 minutes. Sigstore's public log fails
+  now and then (HTTP 500), and cosign gave up after two quick tries, failing the image job. The image job's
+  timeout goes from 20 to 30 minutes.
+
+**Upgrading:** copy the step "Sign the pushed index and its images, and attest the SBOM" and the image job's
+`timeout-minutes` from the template's `.github/workflows/ci.yml`.
+
 ## [0.23.5] - 2026-12-11
 
 - Changed: an unattended run may delete a test together with the code it tests (`Foo.test.tsx` with `Foo.tsx`,
