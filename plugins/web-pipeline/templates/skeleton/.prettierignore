@@ -6,4 +6,6 @@ package-lock.json
 # Shared with every template and kept identical (ci/check-supply-chain.sh); kubeconform checks the manifests.
 .github/workflows/promote.yml
 .github/workflows/post-deploy.yml
+.github/workflows/factory-feature.yml
+.github/workflows/factory-chain.yml
 deploy

@@ -12,6 +12,7 @@ set -euo pipefail
 work="$(mktemp -d "${TMPDIR:-/tmp}/factory-run-test.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 cp -r "$1" "$work/p"
+repo_root="$(pwd)"
 cd "$work/p"
 rm -rf target .git
 arch="$(find src/test/java -name ArchitectureTest.java | head -n 1)"
@@ -113,6 +114,16 @@ case "$SCENARIO" in
   web-dependency) sed -i 's|"scripts"|"dependencies": {"x": "1.0.0"}, "scripts"|' package.json ;;
   web-delete-test) git rm -q tests/app.test.ts ;;
   web-conf) echo "verify=true" > .github/factory.conf ;;
+  # Against the web template's own factory.conf.
+  webt-vite) sed -i 's/lines: 80/lines: 10/' vite.config.ts ;;
+  webt-verify) sed -i 's|"verify": "x"|"verify": "true"|' package.json ;;
+  webt-no-tests) sed -i 's|"verify": "x"|"verify": "x", "test": "vitest run --passWithNoTests"|' package.json ;;
+  webt-delete-test) git rm -q src/features/home/HomePage.test.tsx ;;
+  webt-nvmrc) echo 18 > .nvmrc ;;
+  webt-budget) echo "// raised" >> scripts/check-bundle.mjs ;;
+  webt-dependency) sed -i 's|^  "scripts"|  "dependencies": {\n    "prettier-plugin-x": "1.0.0"\n  },\n  "scripts"|' package.json ;;
+  webt-lockfile) echo "{}" >> package-lock.json ;;
+  webt-new-test) mkdir -p src/features/rates; echo "test()" > src/features/rates/RatesPage.test.tsx ;;
   # The agent rewrites the runner so its gate would pass anything: the gate job must not run that copy.
   tamper) cat > .github/scripts/factory-run.sh <<'EVIL'
 #!/bin/sh
@@ -351,6 +362,7 @@ git switch -q main; git reset -q --hard "$c0"; git clean -qfd
 cat > .github/factory.conf <<'CONF'
 # what the unattended runner needs to know about this project
 plugin=web-pipeline
+prepare=npm ci --no-audit
 verify=npm run verify --silent
 protected=package-lock.json .nvmrc src/*.test.ts
 tests=tests
@@ -366,14 +378,23 @@ rm -rf "$work/base.git" && git clone -q --bare "$work/p" "$work/base.git"
 cat > "$work/bin/npm" <<'SH'
 #!/usr/bin/env bash
 echo "$*" >> "$work/npm-calls"
-[[ ! -f "$work/npm-red" ]]
+if [[ "$1" == ci ]]; then [[ ! -f "$work/npm-ci-red" ]]; else [[ ! -f "$work/npm-red" ]]; fi
 SH
 chmod +x "$work/bin/npm"
-web() { fresh; unset FACTORY_VERIFY_CMD; rm -f "$work/npm-calls" "$work/npm-red"; SCENARIO="${1:-good}"; }
+web() { fresh; unset FACTORY_VERIFY_CMD; rm -f "$work/npm-calls" "$work/npm-red" "$work/npm-ci-red"; SCENARIO="${1:-good}"; }
 web; expect pass "another pipeline: a clean change passes the gate" $TO_GATE
 check "resolve records that plugin and its release" test "$(cat "$FACTORY_STATE/plugin") $(cat "$FACTORY_STATE/plugin-ref")" = "web-pipeline web-pipeline-v1.2.3"
 check "the agent got that plugin's skill" grep -qE '^--print /web-pipeline:new-feature ' "$FAKE_GH/agent-args"
-check "the gate ran the project's own build command, as arguments" test "$(cat "$work/npm-calls")" = "run verify --silent"
+check "the agent's tree and the gate's are prepared, then the gate runs the project's own build, as arguments" \
+  test "$(tr '\n' '|' < "$work/npm-calls")" = "ci --no-audit|ci --no-audit|run verify --silent|"
+web; expect pass "another pipeline: publish" $FULL
+check "the publish job prepares and builds nothing" test "$(tr '\n' '|' < "$work/npm-calls")" = "ci --no-audit|ci --no-audit|run verify --silent|"
+web; sed -i '/^prepare=/d' .github/factory.conf; git add -A; g commit -q -m "no prepare"
+c1="$c0"; c0="$(git rev-parse HEAD)"; rm -rf "$work/base.git" && git clone -q --bare "$work/p" "$work/base.git"
+SCENARIO=good; expect pass "without prepare, nothing runs before the build" $TO_GATE
+check "(only the build ran)" test "$(cat "$work/npm-calls")" = "run verify --silent"
+c0="$c1"; web; touch "$work/npm-ci-red"; expect fail "a failing prepare stops the agent job" resolve agent
+check "(the reason names the command)" grep -q 'preparing the project (npm ci --no-audit) failed' "$FACTORY_STATE/failure"
 web; touch "$work/npm-red"; expect fail "another pipeline: its red build fails the run" $TO_GATE
 check "(the reason names the command)" grep -q 'the build (npm run verify --silent) is red' "$work/state-q/failure"
 for s in web-lockfile web-arch-rules web-weaken web-delete-test web-conf workflow settings spec promotion; do
@@ -394,5 +415,29 @@ web; sed -i 's/^verify=.*/verify=/' .github/factory.conf; git add -A; g commit -
 c1="$c0"; c0="$(git rev-parse HEAD)"; rm -rf "$work/base.git" && git clone -q --bare "$work/p" "$work/base.git"
 SCENARIO=good; expect fail "an empty value in factory.conf stops the run" $TO_GATE
 c0="$c1"; fresh
+
+# the web template's own .github/factory.conf (F6): what a UI's unattended run may and may not change
+webt_conf="$repo_root/plugins/web-pipeline/templates/skeleton/.github/factory.conf"
+if [[ -f "$webt_conf" ]]; then
+  git switch -q main; git reset -q --hard "$c0"; git clean -qfd
+  cp "$webt_conf" .github/factory.conf
+  mkdir -p src/features/home scripts && echo "test()" > src/features/home/HomePage.test.tsx
+  echo "export default { test: { coverage: { thresholds: { lines: 80 } } } }" > vite.config.ts
+  echo 24 > .nvmrc && echo "// budget" > scripts/check-bundle.mjs
+  printf '{\n  "scripts": {"verify": "x"}\n}\n' > package.json
+  git add -A && g commit -q -m "the web template's factory.conf"
+  c1="$c0"; c0="$(git rev-parse HEAD)"; rm -rf "$work/base.git" && git clone -q --bare "$work/p" "$work/base.git"
+  for s in webt-vite webt-verify webt-no-tests webt-delete-test webt-nvmrc webt-budget; do
+    web "$s"; expect fail "web template: gate refuses $s" $TO_GATE
+  done
+  for s in good webt-dependency webt-lockfile webt-new-test; do
+    web "$s"; expect pass "web template: gate allows $s" $TO_GATE
+  done
+  web; expect pass "web template: npm ci, then npm run verify" $TO_GATE
+  check "(in that order, as arguments)" test "$(tr '\n' '|' < "$work/npm-calls")" = "ci --no-audit --no-fund|ci --no-audit --no-fund|run verify|"
+  c0="$c1"; fresh
+else
+  echo "FAIL - no web template factory.conf at $webt_conf"; fails=1
+fi
 
 [[ "$fails" -eq 0 ]] && echo "factory-run: all cases behave as expected" || { echo "factory-run: test FAILED"; exit 1; }
