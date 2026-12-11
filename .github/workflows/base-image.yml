@@ -2,8 +2,10 @@ name: Base image digest
 
 # The service base image is pinned to a digest in factory-parent (ADR 0009). Distroless republishes
 # the tag for security fixes, and Dependabot can't update a digest in a pom property, so this job
-# checks weekly and opens a PR when the digest changed. Release it like any factory-parent change
-# (bump the version, tag factory-parent-v*); services get it through their Dependabot bump.
+# checks weekly and opens a PR when the digest changed. The PR is a release (ADR 0009, amendment of 2026-12-11):
+# .github/scripts/base-image.sh bumps factory-parent's patch version (unless the current one isn't tagged yet),
+# writes its changelog section and moves the templates to it, so merging tags and publishes it (release-tag.yml)
+# and services get it through their Dependabot bump.
 on:
   schedule:
     - cron: '17 6 * * 1' # Mondays 06:17 UTC
@@ -30,6 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app.outputs.token || github.token }}
+          fetch-depth: 0
 
       - name: Compare the pinned digest with the registry
         id: digest
@@ -45,7 +48,10 @@ jobs:
           [[ "$latest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest from $registry: '$latest'"; exit 1; }
           echo "pinned: ${base#*@}"; echo "latest: $latest"
           if [[ "${base#*@}" != "$latest" ]]; then
-            sed -i "s|<factory.image.base>$name@sha256:[0-9a-f]*</factory.image.base>|<factory.image.base>$name@$latest</factory.image.base>|" "$pom"
+            current=$(sed -n '/<artifactId>factory-parent<\/artifactId>/{n;s|.*<version>\(.*\)</version>.*|\1|p}' "$pom" | sed -n 1p)
+            released=no
+            if git ls-remote --exit-code --tags origin "refs/tags/factory-parent-v$current" >/dev/null; then released=yes; fi
+            .github/scripts/base-image.sh "$latest" "$released" >> "$GITHUB_OUTPUT"
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "latest=$latest" >> "$GITHUB_OUTPUT"
           fi
@@ -56,6 +62,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           LATEST: ${{ steps.digest.outputs.latest }}
+          VERSION: ${{ steps.digest.outputs.version }}
         run: |
           branch="deps/base-image-${LATEST:7:12}"
           if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
@@ -63,10 +70,10 @@ jobs:
           fi
           .github/scripts/bot-identity.sh
           git switch -c "$branch"
-          git commit -am "build(factory-parent): base image digest ${LATEST:0:19}"
+          git commit -am "fix(factory-parent): $VERSION, base image digest ${LATEST:0:19}"
           git push origin "$branch"
           note=""
           [[ -n "$APP_SLUG" ]] || note=" PRs opened with GITHUB_TOKEN don't start CI: close and reopen this PR to run the build and image scan."
           gh pr create --base main --head "$branch" \
-            --title "build(factory-parent): new distroless base image digest" \
-            --body "Distroless published a new digest for the pinned tag (usually security fixes).$note To release after merging: bump the factory-parent version and tag factory-parent-v<version>."
+            --title "fix(factory-parent): $VERSION, new distroless base image digest" \
+            --body "Distroless published a new digest for the pinned tag (usually security fixes).$note Merging releases factory-parent $VERSION: release-tag.yml tags factory-parent-v$VERSION and publish-parent.yml publishes it; services then get it through their Dependabot PR. The Java templates move to $VERSION in the same PR (they ship with the next java-pipeline release)."
