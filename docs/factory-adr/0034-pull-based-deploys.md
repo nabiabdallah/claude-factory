@@ -113,4 +113,4 @@ one host into one site, so `/` and `/api` can come from two services. Traefik re
 endpoints across the cluster: the one exception to "a service is confined to its namespaces", which
 `ci/check-cluster.sh` allows for exactly this release. Rejected: the UI's nginx proxying `/api` (template change,
 egress from the UI, one backend address baked in) and re-enabling k3s's own Traefik (in `kube-system`, a tag
-rather than a digest, and a load balancer that binds the host's ports). Plan: `docs/plans/market-rates-web-staging.md`.
+rather than a digest, and a load balancer that binds the host's ports).
