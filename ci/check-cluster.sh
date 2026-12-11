@@ -131,6 +131,9 @@ for o in releases:
         "into the namespace ingress": s.get("targetNamespace") == "ingress",
         "no CRDs": s.get("install", {}).get("crds") == "Skip" and s.get("upgrade", {}).get("crds") == "Skip",
         "image pinned by digest": sha(g("image", "digest")) and not g("image", "tag"),
+        # The chart's schema refuses image.versionOverride, and Helm then installs nothing (2026-12-11).
+        "its version given at the top level (versionOverride)": isinstance(v.get("versionOverride"), str)
+            and "versionOverride" not in (v.get("image") or {}),
         "Ingress provider only": g("providers", "kubernetesIngress", "enabled") is True
             and g("providers", "kubernetesCRD", "enabled") is False and g("providers", "kubernetesGateway", "enabled") is False,
         "no dashboard": g("ingressRoute", "dashboard", "enabled") is False,
