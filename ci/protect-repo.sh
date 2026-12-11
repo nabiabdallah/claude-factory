@@ -71,7 +71,9 @@ security='{"security_and_analysis": {"secret_scanning": {"status": "enabled"},
 # Workflows open PRs with GITHUB_TOKEN, which needs this switch: base-image.yml in the factory (ADR 0009), the
 # unattended runner in services (ADRs 0018, 0023). With 0 required approvals, "approve" grants nothing more.
 workflow='{"default_workflow_permissions": "read", "can_approve_pull_request_reviews": true}'
-codeql='{"state": "configured", "languages": ["java-kotlin", "actions"], "query_suite": "default"}'
+# No language list: GitHub scans every CodeQL language it detects (Java and Actions in a service, TypeScript and
+# Actions in a UI). Naming one the repo lacks is refused with HTTP 422, which stopped market-rates-web's provisioning.
+codeql='{"state": "configured", "query_suite": "default"}'
 
 # --- requests
 existing='[]'
