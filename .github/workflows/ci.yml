@@ -82,6 +82,11 @@ jobs:
       - name: Factory chain and release tags (fake gh)
         run: ci/test-factory-chain.sh
 
+      # The weekly base image PR is a factory-parent release (factory ADR 0009, amendment of 2026-12-11): version
+      # bump, changelog section and templates, or an addition to a version not tagged yet.
+      - name: Base image release (copies of the real files)
+        run: ci/test-base-image.sh
+
       # Risk tiers and auto-merge (factory ADR 0027): every path class, Dependabot's rule, what the merge job
       # re-checks (sha, tier, required checks, verdict); fake gh, stand-in reviewer.
       - name: Risk tiers and auto-merge (fake gh, stand-in reviewer)

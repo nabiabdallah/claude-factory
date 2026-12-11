@@ -14,11 +14,8 @@ changes only when an application hits a gap or a defect blocks one.
 - **Next applications:** name 1–3, one line each; a session turns them into `factory:spec` issues.
 
 ## Next
-1. **Release base-image fixes automatically.** Twice now (factory-parent 2.1.1, 2.2.1) a new base image digest sat on
-   `main` unreleased while every service's image scan failed. `base-image.yml` should bump factory-parent's patch
-   version and changelog in its PR, so merging it releases.
-2. **New applications** through `new-service.yml`, then `factory:spec` → owner approves → `factory:build`.
-3. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
+1. **New applications** through `new-service.yml`, then `factory:spec` → owner approves → `factory:build`.
+2. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
 
 ## Acceptance (2026-12-11)
 - **Deploy (C1 step 4):** market-rates promotion PR #21 (staging to `807607f`) merged at 00:07 UTC; Flux on the
@@ -28,7 +25,7 @@ changes only when an application hits a gap or a defect blocks one.
 - **Maintenance cycle:** Dependabot PR #19 (factory-parent 2.2.1) was labelled `risk:high`, verify and image scan
   green, merged on the owner's standing go-ahead, image built, promoted in #21, rolled out as above.
 - **Caveats:** (1) the cycle needed a factory release first (2.2.1, the glibc fix of PR #70, factory PR #73): a
-  factory gap, now item 1 of "Next"; (2) a session asked Dependabot to recreate #19 and dispatched `promote.yml`,
+  factory gap, closed since: the weekly base image PR is now a release (ADR 0009, amendment of 2026-12-11); (2) a session asked Dependabot to recreate #19 and dispatched `promote.yml`,
   where the schedule and the owner would have.
 - Also fixed on the way: `Risk tier` blocked by GitHub since 2026-12-02 (ADR 0027 amendment, PR #72).
 
