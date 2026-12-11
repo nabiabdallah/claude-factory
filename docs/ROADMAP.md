@@ -6,15 +6,19 @@ changelogs and git; this page is status only (ADR 0037). Update it when the stat
 ## Goal
 **Done (ADR 0029, amended 2026-12-11):** market-rates, built by the factory, rolls out to the cluster from a merged
 promotion, and one maintenance change on it goes through with nobody stepping in beyond what the factory asks.
-Both ran on 2026-12-11 (see "Acceptance" below); the owner confirms. From here: apps first (ADR 0037). The factory
+Both ran on 2026-12-11 (see "Acceptance" below); the owner confirmed it the same day. From here: apps first (ADR 0037). The factory
 changes only when an application hits a gap or a defect blocks one.
 
 ## Blocked on the owner (first)
-- **Confirm done** from the acceptance below, including its two caveats.
-- **Next applications:** name 1–3, one line each; a session turns them into `factory:spec` issues.
+- Once the `web-skeleton` PR merges: run `new-service.yml` with `name=market-rates-web`, `template=web-skeleton`.
 
 ## Next
-1. **New applications** through `new-service.yml`, then `factory:spec` → owner approves → `factory:build`.
+1. **market-rates-web** (owner, 2026-12-11): a UI for market-rates, no login for now. Two factory gaps first:
+   `new-service.yml` provisions only Java repos (PR: `web-skeleton` template, ADR 0024 amendment), and the web
+   template has no unattended runner (`factory-feature.yml`, deferred to F6 by ADR 0035). Then a `factory:spec`
+   issue: a rates table from `GET /api/v1/rates` refreshing on a timer, a detail view from `/{id}`, loading, empty
+   and error states; the ingress routes `/api` to market-rates (same origin, no CORS). F4 (typed contract) and F5
+   (login) wait.
 2. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
 
 ## Acceptance (2026-12-11)
@@ -45,6 +49,7 @@ them (ADR 0037): A4, A5 (except the light version), A6, and F4–F6 (contract, O
 | App | State | Open |
 |---|---|---|
 | market-rates | Specs 0001, 0002; factory-parent 2.2.1; staging at `807607f`, prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) and Dependabot #17 wait for review. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
+| market-rates-web | Planned (owner, 2026-12-11) | Waits on the two gaps in "Next" |
 | demo-service | Factory test bed | — |
 
 ## Owner's to-dos (not blocking)

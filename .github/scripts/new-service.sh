@@ -2,7 +2,8 @@
 # Service provisioning (factory ADR 0024): one workflow run turns a name into a public, protected service repo that
 # the factory can work in. .github/workflows/new-service.yml calls the phases in order:
 #   check      the inputs are well-formed; the repo doesn't exist; the name isn't reserved
-#   scaffold   new-project.sh from the latest java-pipeline release (verify green, first commit)
+#   scaffold   new-project.sh from the latest release of the template's plugin (verify green, first commit):
+#              java-pipeline for skeleton and payments-example, web-pipeline for web-skeleton (a UI, no package)
 #   create     create the public repo and push main (the admin token)
 #   configure  Actions and Dependabot secrets, labels, the factory's App, protect-repo.sh
 # and, for a service that exists already, .github/workflows/service-app.yml calls:
@@ -50,15 +51,24 @@ give_app() {
   app="the factory's App and its key"
 }
 
+# The plugin whose release scaffolds $TEMPLATE, and the template's name inside it.
+plugin_of() { [[ "$TEMPLATE" == web-skeleton ]] && echo web-pipeline || echo java-pipeline; }
+template_in_plugin() { [[ "$TEMPLATE" == web-skeleton ]] && echo skeleton || echo "$TEMPLATE"; }
+
 phase="${1:-}"
 case "$phase" in
   check)
-    need OWNER NAME PACKAGE TEMPLATE GH_TOKEN
+    need OWNER NAME TEMPLATE GH_TOKEN
     [[ "$OWNER" =~ ^[A-Za-z0-9-]+$ ]] || die "owner '$OWNER' is malformed"
     [[ "$NAME" =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ && ${#NAME} -le 40 ]] || die "name must be kebab-case, at most 40 characters (e.g. customer-service)"
     [[ ! "$NAME" =~ $reserved ]] || die "$NAME is reserved: provisioning never touches it"
-    [[ "$PACKAGE" =~ ^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$ ]] || die "package must look like com.example.customers"
-    [[ "$TEMPLATE" =~ ^(skeleton|payments-example)$ ]] || die "template must be skeleton or payments-example"
+    [[ "$TEMPLATE" =~ ^(skeleton|payments-example|web-skeleton)$ ]] \
+      || die "template must be skeleton, payments-example or web-skeleton"
+    # A web UI has no Java package: whatever was typed is ignored.
+    if [[ "$(plugin_of)" == java-pipeline ]]; then
+      need PACKAGE
+      [[ "$PACKAGE" =~ ^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$ ]] || die "package must look like com.example.customers"
+    fi
     # The admin token must work and be the owner's: a bad token must not read as "the repo doesn't exist".
     login="$(gh api user --jq .login 2>/dev/null)" \
       || die "the admin token doesn't work (FACTORY_ADMIN_TOKEN in the provisioning environment: expired, revoked or mistyped?)"
@@ -67,29 +77,33 @@ case "$phase" in
       die "$OWNER/$NAME already exists: provisioning only creates new repos"
     fi
     grep -q 'HTTP 404' <<<"$found" || die "could not check whether $OWNER/$NAME exists: $found"
-    echo "new-service: $OWNER/$NAME ($TEMPLATE, package $PACKAGE)"
+    echo "new-service: $OWNER/$NAME ($TEMPLATE$([[ "$(plugin_of)" == web-pipeline ]] || echo ", package $PACKAGE"))"
     ;;
 
   scaffold)
-    need NAME PACKAGE TEMPLATE RELEASE_DIR
-    script="$RELEASE_DIR/plugins/java-pipeline/skills/new-project/scripts/new-project.sh"
+    need NAME TEMPLATE RELEASE_DIR
+    plugin="$(plugin_of)"
+    script="$RELEASE_DIR/plugins/$plugin/skills/new-project/scripts/new-project.sh"
     [[ -x "$script" ]] || die "no new-project.sh in the release at $RELEASE_DIR"
     rm -rf "$state/projects"
-    "$script" --template "$TEMPLATE" "$NAME" "$PACKAGE" "$state/projects" > "$state/scaffold.log" 2>&1 \
+    if [[ "$plugin" == web-pipeline ]]; then args=("$NAME" "$state/projects")
+    else need PACKAGE; args=("$NAME" "$PACKAGE" "$state/projects"); fi
+    "$script" --template "$(template_in_plugin)" "${args[@]}" > "$state/scaffold.log" 2>&1 \
       || { tail -n 40 "$state/scaffold.log" >&2; die "new-project.sh failed (see the log above)"; }
     dir="$state/projects/$NAME"
     [[ -d "$dir/.git" && -z "$(git -C "$dir" status --porcelain)" ]] || die "new-project.sh left no clean, committed project"
-    jq -e '.extraKnownMarketplaces["claude-factory"].source.ref | test("^java-pipeline-v[0-9]+\\.[0-9]+\\.[0-9]+$")' \
-      "$dir/.claude/settings.json" >/dev/null || die "the new project is not pinned to a plugin release"
+    jq -e --arg p "$plugin" '.extraKnownMarketplaces["claude-factory"].source.ref | test("^" + $p + "-v[0-9]+\\.[0-9]+\\.[0-9]+$")' \
+      "$dir/.claude/settings.json" >/dev/null || die "the new project is not pinned to a $plugin release"
     tail -n 1 "$state/scaffold.log"
     ;;
 
   create)
-    need OWNER NAME GH_TOKEN
+    need OWNER NAME TEMPLATE GH_TOKEN
     dir="$state/projects/$NAME"
+    what="Service"; [[ "$(plugin_of)" == java-pipeline ]] || what="UI"
     [[ -d "$dir/.git" ]] || die "nothing scaffolded (run the scaffold phase)"
     gh api --method POST user/repos -f name="$NAME" -F private=false \
-      -f description="Service built by claude-factory (java-pipeline)" --jq .full_name >/dev/null \
+      -f description="$what built by claude-factory ($(plugin_of))" --jq .full_name >/dev/null \
       || die "could not create $OWNER/$NAME"
     git -C "$dir" push --quiet "${FACTORY_PUSH_URL:-https://x-access-token:$GH_TOKEN@github.com/$OWNER/$NAME.git}" \
       HEAD:refs/heads/main || die "could not push main to $OWNER/$NAME"

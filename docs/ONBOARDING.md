@@ -63,7 +63,8 @@ enable the plugin if it's missing.
 `gh workflow run new-service.yml --repo nabiabdallah/claude-factory -f name=customer-service -f
 package=com.example.customers`. It scaffolds from the latest release, creates the public repo, sets its secrets
 and labels, adds the factory's App (with its key, so the runner's pull requests start CI) and applies the
-guardrails. The by-hand route follows; after it, run `service-app.yml` with the repo's name for the App.
+guardrails. For a web UI, pass `-f template=web-skeleton` and no package: it scaffolds from the latest
+web-pipeline release. The by-hand route follows; after it, run `service-app.yml` with the repo's name for the App.
 
 ```bash
 git config user.email 99053318+nabiabdallah@users.noreply.github.com   # public repo: no private email in commits
