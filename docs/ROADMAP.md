@@ -10,21 +10,21 @@ Both ran on 2026-12-11 (see "Acceptance" below); the owner confirmed it the same
 changes only when an application hits a gap or a defect blocks one.
 
 ## Blocked on the owner (first)
-- Add `market-rates-web` to the fine-grained token behind the `github-status` secret ([CLUSTER.md](CLUSTER.md) §2):
-  until then its rollouts happen but aren't reported on its commits.
+- Nothing.
 
 ## Next
-1. **market-rates-web to prod:** staging runs `1941fb9` since 2026-12-11 (factory #81, #82; market-rates #23,
-   market-rates-web #5, #6), checked by the owner in a browser. Prod still says `unreleased`, so Flux shows
-   `market-rates-web-prod` failed until the first prod promotion.
-2. **Signing during Sigstore outages:** CI now retries the signing over about 8 minutes (java-pipeline 0.23.6,
-   web-pipeline 0.3.2); market-rates and market-rates-web take it. `1941fb9` went to staging unsigned (nothing
-   checks signatures at deploy yet, ADR 0009); later, make promotion refuse an unsigned image.
+1. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
+   continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
+   through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
+   Nothing decided yet; the cluster and guardrail items need plan files.
+2. **Signing during long Sigstore outages:** CI retries the signing over about 8 minutes (java-pipeline 0.23.6,
+   web-pipeline 0.3.2), but Rekor failed for hours on 2026-12-11; images were signed by rerunning the jobs later.
+   Options (ADR 0009, owner's decision): sign later from a scheduled job, or sign with our own key.
 3. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
    (factory #82 added a rule for that key only).
 4. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
    focus ring on the h1, one weak abort test. Open as an issue when wanted.
-5. **A5-light**4. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
+5. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
 
 ## Acceptance (2026-12-11)
 - **Deploy (C1 step 4):** market-rates promotion PR #21 (staging to `807607f`) merged at 00:07 UTC; Flux on the
@@ -55,7 +55,7 @@ A5 (except the light version), A6, and F4–F5 (contract, OIDC login;
 | App | State | Open |
 |---|---|---|
 | market-rates | Specs 0001, 0002; factory-parent 2.2.1; staging at `807607f`, prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) and Dependabot #17 wait for review. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
-| market-rates-web | Spec 0001 built (PR #3): rates list and detail; web-pipeline 0.3.1 | Staging at `1941fb9` (unsigned, see Next 2), behind Traefik with market-rates' `/api` on one host; prod not promoted |
+| market-rates-web | Spec 0001 built (PR #3): rates list and detail; web-pipeline 0.3.2 | Staging and prod at `d0153f2` (signed), both reported green by Flux; staging behind Traefik with market-rates' `/api` on one host |
 | demo-service | Factory test bed | — |
 
 ## Owner's to-dos (not blocking)
