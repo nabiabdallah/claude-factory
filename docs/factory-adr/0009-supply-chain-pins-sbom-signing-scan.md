@@ -58,3 +58,18 @@ The first CI scan failed with 32 fixable HIGH/CRITICAL findings:
 ## Update (2026-11-04)
 The Spring Boot 4.1 migration (ADR 0010, factory-parent 2.0.0) removed the two Spring MVC exceptions and the
 Tomcat/Jackson overrides. `.trivyignore.yaml` is empty.
+
+## Amendment (2026-12-11): the weekly base image PR is a release
+Twice (factory-parent 2.1.1 and 2.2.1) a new digest merged on `main` and sat unreleased while every service's image
+scan failed on the old one, because releasing was a separate manual step. Factory CI didn't notice: it builds the
+templates against the repository's parent. Now `base-image.yml` makes the PR a release through
+`.github/scripts/base-image.sh`:
+- If the current factory-parent version is tagged, the PR bumps the patch version, adds its changelog section and
+  moves the Java templates to it. Merging it lets `release-tag.yml` tag and publish the version, and Dependabot
+  offers it to the services.
+- If the current version isn't tagged yet (another change is waiting to be released), the digest is added to that
+  version's changelog section and no version changes.
+- `ci/test-base-image.sh` covers both cases on copies of the real files.
+The templates' new parent version reaches new projects with the next java-pipeline release; existing services
+don't depend on it. Two base image PRs open at once would both bump to the same version; merge the newer one and
+close the older.
