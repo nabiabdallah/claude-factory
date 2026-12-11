@@ -10,17 +10,17 @@ Both ran on 2026-12-11 (see "Acceptance" below); the owner confirmed it the same
 changes only when an application hits a gap or a defect blocks one.
 
 ## Blocked on the owner (first)
-- Once web-pipeline 0.3.0 is tagged: run `new-service.yml` with `name=market-rates-web`, `template=web-skeleton`
-  (it scaffolds from the latest tag, so earlier would give a repo without the runner).
+- market-rates-web: delete the unrouted skeleton screen `src/features/home/` by hand (a run may not delete tests).
 
 ## Next
-1. **market-rates-web** (owner, 2026-12-11): a UI for market-rates, no login for now. Two factory gaps first:
-   `new-service.yml` provisions only Java repos (closed: `web-skeleton`, PR #76), and the web template has no
-   unattended runner (PR: web-pipeline 0.3.0, ADR 0035 amendment; provision after its tag). Then a `factory:spec`
-   issue: a rates table from `GET /api/v1/rates` refreshing on a timer, a detail view from `/{id}`, loading, empty
-   and error states; the ingress routes `/api` to market-rates (same origin, no CORS). F4 (typed contract) and F5
-   (login) wait.
-2. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
+1. **market-rates-web to the cluster:** the first image is pushed and signed once Sigstore's transparency log
+   recovers (it answered HTTP 500 on 2026-12-11; status page "Degraded"); then the ingress routes `/api` to
+   market-rates on the UI's origin, and a promotion puts the UI on staging.
+2. **Runner gap seen on market-rates-web:** the gate refuses any deleted test, so a run can't remove a feature it
+   replaces. Candidate: allow deleting a test together with the code it tests.
+3. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
+   focus ring on the h1, one weak abort test. Open as an issue when wanted.
+4. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
 
 ## Acceptance (2026-12-11)
 - **Deploy (C1 step 4):** market-rates promotion PR #21 (staging to `807607f`) merged at 00:07 UTC; Flux on the
@@ -42,15 +42,16 @@ changes only when an application hits a gap or a defect blocks one.
 | B7 (one check left) | Maintenance agent and decision inbox | Done when a stopped run shows in inbox issue #36 |
 | C1 ✅ | A real cluster | Done 2026-12-11 on the laptop (WSL2, amd64); an always-on host comes before an application people use |
 
-Built: A1–A3, B0–B6, C1, web-pipeline F0–F3 (web-pipeline 0.2.0, ADR 0035). Dropped until an application needs
-them (ADR 0037): A4, A5 (except the light version), A6, and F4–F6 (contract, OIDC login, acceptance;
+Built: A1–A3, B0–B6, C1, web-pipeline F0–F3 and F6 (web-pipeline 0.3.0, ADR 0035; F6's acceptance: market-rates-web
+issue #1, spec PR #2 and build PR #3 merged 2026-12-11). Dropped until an application needs them (ADR 0037): A4,
+A5 (except the light version), A6, and F4–F5 (contract, OIDC login;
 [plans/frontend-pipeline.md](plans/frontend-pipeline.md)).
 
 ## Applications
 | App | State | Open |
 |---|---|---|
 | market-rates | Specs 0001, 0002; factory-parent 2.2.1; staging at `807607f`, prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) and Dependabot #17 wait for review. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
-| market-rates-web | Planned (owner, 2026-12-11) | Waits on the two gaps in "Next" |
+| market-rates-web | Spec 0001 built (PR #3): rates list and detail; web-pipeline 0.3.0 | Not deployed: image signing waits on Sigstore, then ingress and promotion. Delete `src/features/home/` |
 | demo-service | Factory test bed | — |
 
 ## Owner's to-dos (not blocking)
