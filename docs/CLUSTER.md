@@ -11,6 +11,7 @@ not reachable from the internet: you look at it over SSH. Everything the cluster
 | `cluster/bootstrap.sh` | Installs k3s and Flux (pinned by version and sha256) and points Flux at `cluster/flux`. Safe to run again. |
 | `cluster/flux/sync.yaml` | Flux's source on this repository. |
 | `cluster/flux/<service>.yaml` | One per service: its namespaces, what Flux may do there, where its overlays are, where rollouts are reported. |
+| `cluster/flux/ingress.yaml` | The one ingress controller (Traefik, pinned by digest, ClusterIP): joins the services' Ingresses of one host into one site. |
 
 ## 0. On the laptop instead of a VM (WSL2)
 
@@ -27,7 +28,8 @@ and wherever the runbook says `ssh ubuntu@<public ip>`, open a WSL terminal inst
      | sudo bash 2>&1 | tee ~/claude-factory-bootstrap.log
    ```
 3. **Check:** `sudo k3s kubectl get nodes` is Ready, and `sudo k3s kubectl -n flux-system get kustomizations`
-   shows `cluster`, `market-rates-staging` and `market-rates-prod` Ready True.
+   shows `cluster` and each service's `<service>-staging` and `<service>-prod` Ready True, and
+   `sudo k3s kubectl -n flux-system get helmreleases` shows `traefik` Ready True.
 4. **Keep it running:** leave a WSL terminal open and the laptop awake and online (Windows power settings); WSL
    stops a distribution once nothing uses it. After a restart, open Ubuntu: k3s starts with systemd and Flux
    catches up.
@@ -106,7 +108,12 @@ sudo k3s kubectl -n market-rates-staging logs deploy/market-rates
 sudo k3s kubectl -n flux-system get kustomizations                    # what is applied, at which commit
 sudo k3s kubectl -n flux-system describe kustomization market-rates-staging   # why a rollout failed
 ```
-Call a service from your machine (nothing is published to the internet yet):
+Open a site through the ingress controller (nothing is published; in WSL, then the browser on Windows):
+```bash
+sudo k3s kubectl -n ingress port-forward svc/traefik 8080:80
+# http://market-rates-staging.localhost:8080  (the UI at /, market-rates at /api)
+```
+Call one service directly:
 ```bash
 ssh -L 8080:localhost:8080 ubuntu@<public ip> sudo k3s kubectl -n market-rates-prod port-forward svc/market-rates 8080:80
 curl localhost:8080/...

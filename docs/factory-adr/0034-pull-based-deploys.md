@@ -102,3 +102,15 @@ promotion path needs both environments).
 - Consequence: the cluster runs only while the laptop and WSL do. Fine for acceptance (ADR 0029, amendment of
   2026-12-11); an always-on host (a VM or a small machine at home, arm64 or amd64) is needed before an
   application people use, and `bootstrap.sh` runs there unchanged.
+
+## Amendment (2026-12-11): one ingress controller
+A UI and its API must share an origin (ADR 0035), and the cluster had no ingress controller. `cluster/flux/
+ingress.yaml` adds Traefik, applied by the `cluster` Kustomization: chart and image pinned by digest (ADR 0009),
+in the namespace `ingress`, the only one labelled `claude-factory/ingress=true` (the services' NetworkPolicies admit
+it alone), reading Ingress resources only (no CRDs, Gateway API or dashboard), and published nowhere: its Service is
+ClusterIP, opened by port-forward. Each service adds its own Ingress in its own namespaces; Traefik joins those of
+one host into one site, so `/` and `/api` can come from two services. Traefik reads Ingresses, Services and
+endpoints across the cluster: the one exception to "a service is confined to its namespaces", which
+`ci/check-cluster.sh` allows for exactly this release. Rejected: the UI's nginx proxying `/api` (template change,
+egress from the UI, one backend address baked in) and re-enabling k3s's own Traefik (in `kube-system`, a tag
+rather than a digest, and a load balancer that binds the host's ports). Plan: `docs/plans/market-rates-web-staging.md`.
