@@ -10,14 +10,15 @@ Both ran on 2026-12-11 (see "Acceptance" below); the owner confirmed it the same
 changes only when an application hits a gap or a defect blocks one.
 
 ## Blocked on the owner (first)
-- market-rates-web: delete the unrouted skeleton screen `src/features/home/` by hand (a run may not delete tests).
+- Nothing.
 
 ## Next
 1. **market-rates-web to the cluster:** the first image is pushed and signed once Sigstore's transparency log
    recovers (it answered HTTP 500 on 2026-12-11; status page "Degraded"); then the ingress routes `/api` to
    market-rates on the UI's origin, and a promotion puts the UI on staging.
-2. **Runner gap seen on market-rates-web:** the gate refuses any deleted test, so a run can't remove a feature it
-   replaces. Candidate: allow deleting a test together with the code it tests.
+2. **Runner gap seen on market-rates-web:** a run couldn't delete a test together with the code it replaces. Fixed
+   in java-pipeline 0.23.5 / web-pipeline 0.3.1 (ADR 0018 amendment); market-rates-web takes the new runner and
+   drops `src/features/home/` in one PR after the tag.
 3. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
    focus ring on the h1, one weak abort test. Open as an issue when wanted.
 4. **A5-light** before the first non-finance domain: the banking checks move into a project profile.

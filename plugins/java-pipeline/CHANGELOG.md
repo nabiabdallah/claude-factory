@@ -5,6 +5,14 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.5] - 2026-12-11
+
+- Changed: an unattended run may delete a test together with the code it tests (`Foo.test.tsx` with `Foo.tsx`,
+  `FooTest.java` with `Foo.java`); the pull request lists those tests. A test deleted alone is still refused
+  (factory ADR 0018, amendment of 2026-12-11).
+
+**Upgrading:** copy `.github/scripts/factory-run.sh` from the template and set `ref` to `java-pipeline-v0.23.5`.
+
 ## [0.23.4] - 2026-12-11
 
 - Changed: `factory-run.sh` reads an optional `prepare` command from `.github/factory.conf` and runs it before the

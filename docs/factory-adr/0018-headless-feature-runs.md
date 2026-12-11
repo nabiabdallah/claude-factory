@@ -29,7 +29,7 @@ agent's own report that the build is green can't be the gate.
   with `bypassPermissions` and a spending cap (`FACTORY_MAX_BUDGET_USD`, default 25).
 - **Gate, run by the workflow after the agent:** something was committed and nothing left uncommitted; a report
   exists; no change to CI or the runner, `.claude/`, `CLAUDE.md`, specs, `ArchitectureTest`, `archunit.properties`,
-  the Maven wrapper, `.gitignore`, `.trivyignore.yaml` or a deploy overlay; no deleted test; no `pom.xml` line that
+  the Maven wrapper, `.gitignore`, `.trivyignore.yaml` or a deploy overlay; no deleted test (amended 2026-12-11: unless the code it tests is deleted too, see the end); no `pom.xml` line that
   loosens a build rule (ADR 0013); then `./mvnw verify`. Any failure fails the run and opens no PR.
 - **Publish:** a later step pushes `factory/issue-<n>` and opens a PR whose body is the agent's report and
   `Closes #<n>`, then comments on the issue. On failure the issue gets the phase and the reason instead. The
@@ -65,3 +65,13 @@ agent's own report that the build is green can't be the gate.
 - Negative: the CLI version is pinned by hand; Dependabot can't bump it.
 - Negative: existing services don't get the workflow by themselves (changelog 0.17.0, Upgrading).
 - Negative: each run spends Claude usage; the cap bounds one run, not the number of runs.
+
+## Amendment (2026-12-11): a test may go with its code
+market-rates-web's first build replaced the skeleton's home screen and could not remove it: deleting
+`HomePage.test.tsx` was refused, so dead code stayed for the owner to delete. Now a deleted test passes the gate
+when a file with its subject's name, not a test itself, is deleted in the same change: the subject is the file name
+up to the first dot, without a `Test`, `Tests` or `IT` ending (`FooTest.java` with `Foo.java`, `Foo.test.tsx` with
+`Foo.tsx`). A test deleted alone, or with other code, is still refused; a moved file is not deleted, so moving the
+code doesn't free its test. The pull request lists every test deleted this way. Rejected: a list of allowed
+deletions in the spec (the agent writes the spec's draft) and allowing deletions in review only (the gate would
+then refuse every such run).

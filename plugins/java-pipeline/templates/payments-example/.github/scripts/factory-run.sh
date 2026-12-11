@@ -34,7 +34,9 @@
 #   protected=.mvn/* mvnw mvnw.cmd src/test/resources/archunit.properties src/test/java/*/ArchitectureTest.java
 #                                         files only the owner changes, besides the ones every project protects
 #                                         (space-separated patterns; * also matches /)
-#   tests=src/test                        where the tests are: a run may not delete files there
+#   tests=src/test                        where the tests are: a run may not delete files there, except a test
+#                                         deleted with the code it tests (FooTest.java with Foo.java,
+#                                         Foo.test.tsx with Foo.tsx)
 #   build_file=pom.xml                    the build file, and what a line added to it may not contain (an
 #   build_weaken=factory\.coverage|...    extended regular expression): build rules can't be loosened to get green
 set -euo pipefail
@@ -47,6 +49,26 @@ state="${FACTORY_STATE:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/factory-run}"
 mkdir -p "$state"
 
 die() { echo "factory-run: $*" >&2; echo "$*" > "$state/failure"; exit 1; }
+# deleted_tests <base> <tests>: the tests the change deletes, one per line, each with "alone" or "with-code". A test
+# goes "with-code" when a file that is not a test and has its subject's name is deleted too: the subject is the name
+# up to the first dot, without a Test, Tests or IT ending (FooTest.java, Foo.test.tsx: Foo). A moved file is not
+# deleted, so moving the code away doesn't free its test.
+deleted_tests() {
+  local all tests t stem f name
+  all="$(git diff --diff-filter=D --name-only "$1..HEAD")"
+  tests="$(git diff --diff-filter=D --name-only "$1..HEAD" -- "$2")"
+  while IFS= read -r t; do
+    [[ -n "$t" ]] || continue
+    stem="${t##*/}"; stem="${stem%%.*}"
+    [[ "$stem" =~ ^(.+)(Tests|Test|IT)$ ]] && stem="${BASH_REMATCH[1]}"
+    while IFS= read -r f; do
+      [[ -n "$f" ]] && ! grep -qxF -- "$f" <<<"$tests" || continue
+      name="${f##*/}"; name="${name%%.*}"
+      [[ "$name" == "$stem" ]] && { echo "with-code $t"; continue 2; }
+    done <<<"$all"
+    echo "alone $t"
+  done <<<"$tests"
+}
 prepare() { # prepare <commit>: the project's prepare command (factory.conf on that commit), if it has one
   local cmd; cmd="$(conf "$1" prepare)"
   [[ -n "$cmd" ]] || return 0
@@ -300,7 +322,7 @@ case "$phase" in
       done
     done < <(git diff --name-only "$base..HEAD")
 
-    deleted="$(git diff --diff-filter=D --name-only "$base..HEAD" -- "$tests")"
+    deleted="$(deleted_tests "$base" "$tests" | sed -n 's/^alone //p')"
     [[ -z "$deleted" ]] || problems+=("deleted tests: $(tr '\n' ' ' <<<"$deleted")")
 
     # Build rules can't be loosened to get green (claude-factory ADR 0013).
@@ -358,6 +380,8 @@ case "$phase" in
     else
       pr_title="feat: $title (#$ISSUE_NUMBER)"
       footer="$(printf 'Spec: `%s`. Built unattended by the %s factory run%s; `%s` was green on this commit.\n\nCloses #%s' "$spec" "$(conf "$(saved base)" plugin)" "$run" "$(conf "$(saved base)" verify)" "$ISSUE_NUMBER")"
+      gone="$(deleted_tests "$(saved base)" "$(conf "$(saved base)" tests)" | sed -n 's/^with-code //p' | sed 's/.*/`&`/' | paste -sd ' ' -)"
+      [[ -z "$gone" ]] || footer="$(printf 'Tests deleted with the code they test: %s\n\n%s' "$gone" "$footer")"
       done_note="Factory run finished: PR_URL is ready for review."
     fi
     { cat "$state/report.md"; printf '\n\n---\n%s\n' "$footer"; } > "$state/pr-body.md"

@@ -34,6 +34,10 @@ spec 0001-greet.md "Approved" "1. Given a name, when greeted, then the name is i
 spec 0002-draft.md "Draft" "1. Given x, when y, then z."
 spec 0003-template-status.md "Draft | Approved" "1. Given x, when y, then z."
 spec 0004-no-criteria.md "Approved" "To be written."
+# Code and its test that a run may remove together, and code that has no test.
+mkdir -p src/main/java/demo src/test/java/demo
+echo "class Gone {}" > src/main/java/demo/Gone.java; echo "class Other {}" > src/main/java/demo/Other.java
+echo "class GoneTest {}" > src/test/java/demo/GoneTest.java
 
 git init -q -b main
 g() { git -c user.name=test -c user.email=test@example.invalid "$@"; }
@@ -106,6 +110,10 @@ case "$SCENARIO" in
   skip-tests) sed -i 's|</parent>|</parent><properties><skipTests>true</skipTests></properties>|' pom.xml ;;
   dependency) sed -i 's|</parent>|</parent><properties><demo.version>1.0.0</demo.version></properties>|' pom.xml ;;
   delete-test) git rm -q "$SOME_TEST" ;;
+  # A test goes with the code it tests (FooTest.java with Foo.java); alone, or with other code, it is refused.
+  delete-test-with-code) mkdir -p src/test/java/demo; git rm -q src/test/java/demo/GoneTest.java src/main/java/demo/Gone.java ;;
+  delete-test-other-code) git rm -q src/test/java/demo/GoneTest.java src/main/java/demo/Other.java ;;
+  delete-test-moved-code) mkdir -p src/main/java/demo2; git mv src/main/java/demo/Gone.java src/main/java/demo2/Gone.java; git rm -q src/test/java/demo/GoneTest.java ;;
   # A project of another pipeline (.github/factory.conf): its own protected files, tests and build file.
   web-lockfile) echo "{}" >> package-lock.json ;;
   web-arch-rules) echo "// loosened" >> src/architecture.test.ts ;;
@@ -119,6 +127,7 @@ case "$SCENARIO" in
   webt-verify) sed -i 's|"verify": "x"|"verify": "true"|' package.json ;;
   webt-no-tests) sed -i 's|"verify": "x"|"verify": "x", "test": "vitest run --passWithNoTests"|' package.json ;;
   webt-delete-test) git rm -q src/features/home/HomePage.test.tsx ;;
+  webt-delete-feature) git rm -q -r src/features/home ;;
   webt-nvmrc) echo 18 > .nvmrc ;;
   webt-budget) echo "// raised" >> scripts/check-bundle.mjs ;;
   webt-dependency) sed -i 's|^  "scripts"|  "dependencies": {\n    "prettier-plugin-x": "1.0.0"\n  },\n  "scripts"|' package.json ;;
@@ -227,7 +236,14 @@ check "the change is on the issue's branch" test "$(git rev-parse --abbrev-ref H
 fresh; FACTORY_VERIFY_CMD=false; expect fail "a red build fails the run" $TO_GATE
 fresh; unset FACTORY_AGENT_CMD; PATH="$work/bin:/usr/bin:/bin" expect fail "no Claude credential stops the run before the agent" resolve agent
 export FACTORY_AGENT_CMD=agent
-for s in crash no-commit no-report leftovers architecture-test workflow settings spec promotion coverage skip-tests delete-test; do
+for s in delete-test-with-code; do
+  fresh; SCENARIO="$s"; expect pass "gate allows $s" $TO_GATE
+done
+fresh; SCENARIO=delete-test-with-code; expect pass "publish: a test deleted with its code" $FULL
+check "(the pull request lists it)" grep -qF 'Tests deleted with the code they test: `src/test/java/demo/GoneTest.java`' "$work/state-r/pr-body.md"
+fresh; expect pass "publish: no deleted test, no such line" $FULL
+check "(nothing listed)" bash -c "! grep -q 'Tests deleted' '$work/state-r/pr-body.md'"
+for s in crash no-commit no-report leftovers architecture-test workflow settings spec promotion coverage skip-tests delete-test delete-test-other-code delete-test-moved-code; do
   fresh; SCENARIO="$s"; expect fail "gate refuses: $s" $TO_GATE
 done
 fresh; SCENARIO=dependency; expect pass "an ordinary pom.xml change is allowed" $TO_GATE
@@ -422,6 +438,7 @@ if [[ -f "$webt_conf" ]]; then
   git switch -q main; git reset -q --hard "$c0"; git clean -qfd
   cp "$webt_conf" .github/factory.conf
   mkdir -p src/features/home scripts && echo "test()" > src/features/home/HomePage.test.tsx
+  echo "export {}" > src/features/home/HomePage.tsx
   echo "export default { test: { coverage: { thresholds: { lines: 80 } } } }" > vite.config.ts
   echo 24 > .nvmrc && echo "// budget" > scripts/check-bundle.mjs
   printf '{\n  "scripts": {"verify": "x"}\n}\n' > package.json
@@ -430,7 +447,7 @@ if [[ -f "$webt_conf" ]]; then
   for s in webt-vite webt-verify webt-no-tests webt-delete-test webt-nvmrc webt-budget; do
     web "$s"; expect fail "web template: gate refuses $s" $TO_GATE
   done
-  for s in good webt-dependency webt-lockfile webt-new-test; do
+  for s in good webt-dependency webt-lockfile webt-new-test webt-delete-feature; do
     web "$s"; expect pass "web template: gate allows $s" $TO_GATE
   done
   web; expect pass "web template: npm ci, then npm run verify" $TO_GATE

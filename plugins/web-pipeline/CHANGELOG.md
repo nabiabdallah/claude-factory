@@ -4,6 +4,14 @@ All notable changes to the web-pipeline plugin. Format: [Keep a Changelog](https
 versions follow [Semantic Versioning](https://semver.org/). Each release is tagged `web-pipeline-vX.Y.Z` (factory
 ADR 0015).
 
+## [0.3.1] - 2026-12-11
+
+- Changed: an unattended run may delete a test together with the code it tests (`Foo.test.tsx` with `Foo.tsx`,
+  `FooTest.java` with `Foo.java`); the pull request lists those tests. A test deleted alone is still refused
+  (factory ADR 0018, amendment of 2026-12-11).
+
+**Upgrading:** copy `.github/scripts/factory-run.sh` from the template and set `ref` to `web-pipeline-v0.3.1`.
+
 ## [0.3.0] - 2026-12-11
 
 Unattended runs (factory ADR 0035, the build half of step F6), for market-rates' UI.
