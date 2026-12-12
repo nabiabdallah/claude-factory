@@ -55,7 +55,7 @@ A5 (except the light version), A6, and F4–F5 (contract, OIDC login;
 | App | State | Open |
 |---|---|---|
 | market-rates | Specs 0001, 0002; factory-parent 2.2.1; staging at `807607f`, prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) and Dependabot #17 wait for review. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
-| market-rates-web | Spec 0001 built (PR #3): rates list and detail; web-pipeline 0.3.2 | Staging and prod at `d0153f2` (signed), both reported green by Flux; staging behind Traefik with market-rates' `/api` on one host |
+| market-rates-web | Spec 0001 built (PR #3): rates list and detail; web-pipeline 0.3.2 | Staging and prod at `d0153f2` (signed), green in Flux; both behind Traefik with market-rates' `/api` (`market-rates-staging.localhost`, `market-rates.localhost`), checked by the owner in a browser on 2026-12-11 |
 | demo-service | Factory test bed | — |
 
 ## Owner's to-dos (not blocking)
