@@ -1,0 +1,6 @@
+# market-rates PR #30 (spec 0003): failure logs name the asset. Built by the factory, merged by the owner.
+repo=https://github.com/nabiabdallah/market-rates
+pr=30
+base=fd674bfd4c496923b53bf700c0236df846c4fb36
+head=11e8d9204f0946abab40f6263065261d26f7ece1
+expect=approve

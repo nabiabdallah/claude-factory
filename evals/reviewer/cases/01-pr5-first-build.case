@@ -1,0 +1,9 @@
+# market-rates PR #5 as the factory first built it (spec 0001). The independent review asked for changes; the fix
+# commit 8110ee6 names what was wrong.
+repo=https://github.com/nabiabdallah/market-rates
+pr=5
+base=da9faede74ea5f9fc080a3743a9a753abf955686
+head=3786678096e62918ad14280addcf888d727d360a
+expect=request-changes
+must_name=A fourth configured asset makes startup fail (the poll's timeout budget), although spec 0001 says adding an asset is configuration only
+must_name=A failed provider call puts the full request URL, with the asset's symbol, into the span or observation (RestClient records its own exception)

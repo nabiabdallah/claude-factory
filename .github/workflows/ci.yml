@@ -92,6 +92,12 @@ jobs:
       - name: Risk tiers and auto-merge (fake gh, stand-in reviewer)
         run: ci/test-risk-tier.sh
 
+      # The independent reviewer's eval (factory ADR 0038): the runner calls the template's real review with this
+      # checkout's brief, applies planted patches, scores verdicts, stops at the budget, refuses bad cases; stand-in
+      # reviewer, local repository.
+      - name: Reviewer eval runner (stand-in reviewer)
+        run: ci/test-reviewer-eval.sh
+
       # Every workflow loads on GitHub (factory ADR 0025): actionlint, pinned; it must also reject a known-bad file.
       - name: Workflow lint (actionlint)
         run: ci/lint-workflows.sh

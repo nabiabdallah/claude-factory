@@ -1,0 +1,8 @@
+# market-rates PR #11 (spec 0002). Its review found that failure logs don't name the asset, which spec 0002's
+# criterion 11 requires. It merged as a known follow-up and became spec 0003 (PR #30).
+repo=https://github.com/nabiabdallah/market-rates
+pr=11
+base=72f3450b32086445c31b6cd7c89926b19515ee2d
+head=c5756e1aeb69e2cf760686a28f582b386801c519
+expect=request-changes
+must_name=The log lines for a failed rate fetch don't carry the asset id, which spec 0002 criterion 11 requires

@@ -1,0 +1,6 @@
+# market-rates PR #5 as merged: the same feature with the review's findings fixed.
+repo=https://github.com/nabiabdallah/market-rates
+pr=5
+base=da9faede74ea5f9fc080a3743a9a753abf955686
+head=89e00b316769cf283dfb1ccd172755650b24a982
+expect=approve

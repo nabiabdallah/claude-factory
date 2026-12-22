@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# The independent reviewer's eval (factory ADR 0038): runs the reviewer on cases with known answers and reports how
+# often it got them right. The reviewer is the one services run, not a copy: the java-pipeline template's
+# `risk-tier.sh review`, with the brief from this checkout's plugins/java-pipeline/agents/code-reviewer.md, so a pull
+# request that changes either is measured as changed.
+#   ci/reviewer-eval.sh [case files...]       (from the repo root; default: every evals/reviewer/cases/*.case)
+# A case file has key=value lines (# starts a comment):
+#   repo       the repository to fetch (a URL or a local path)
+#   pr         the pull request number the reviewer is told it reviews
+#   base head  40-hex commits: the review is of the diff base...head, with head checked out
+#   patch      optional: a file next to the case, applied on top of head and committed (a planted defect)
+#   expect     approve | request-changes
+#   must_name  optional, repeatable: a defect the review must name (graded by ADR 0038's step 3; listed here only)
+# Environment:
+#   EVAL_RUNS            runs per case (default 3)
+#   EVAL_MAX_BUDGET_USD  stop starting reviews once their total cost reaches this (default 50)
+#   EVAL_OUT             where results go (default: a new temporary directory, printed at the end)
+#   EVAL_REPORT          optional: also write the Markdown report to this file
+#   CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, and the pinned CLI on PATH; FACTORY_AGENT_CMD for a stand-in.
+# The report counts a run as right when its verdict is the expected one; a missing verdict is wrong. It exits 0
+# whatever the scores (the eval is advisory) and non-zero only when it can't run: a bad case, a fetch that fails.
+# Tested by ci/test-reviewer-eval.sh with a stand-in reviewer and a local repository.
+set -euo pipefail
+
+die() { echo "reviewer-eval: $*" >&2; exit 1; }
+root="$(cd "$(dirname "$0")/.." && pwd)"
+review_script="$root/plugins/java-pipeline/templates/skeleton/.github/scripts/risk-tier.sh"
+plugin_dir="$root/plugins/java-pipeline"
+[[ -x "$review_script" ]] || die "no review script at $review_script"
+[[ -s "$plugin_dir/agents/code-reviewer.md" ]] || die "no reviewer brief in $plugin_dir/agents"
+
+runs="${EVAL_RUNS:-3}"
+[[ "$runs" =~ ^[1-9][0-9]?$ ]] || die "EVAL_RUNS must be 1 to 99"
+budget="${EVAL_MAX_BUDGET_USD:-50}"
+[[ "$budget" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "EVAL_MAX_BUDGET_USD must be a number"
+out="${EVAL_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/reviewer-eval.XXXXXX")}"
+mkdir -p "$out/reviews" "$out/work"
+
+if [[ $# -eq 0 ]]; then
+  shopt -s nullglob
+  set -- "$root"/evals/reviewer/cases/*.case
+  shopt -u nullglob
+fi
+[[ $# -gt 0 ]] || die "no cases"
+
+# --- read and check every case before spending anything ----------------------------------------------------------
+declare -A c_repo c_pr c_base c_head c_patch c_expect c_names
+names=()
+for file in "$@"; do
+  [[ -f "$file" ]] || die "no case file $file"
+  name="$(basename "$file" .case)"
+  [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "$file: the name may hold letters, digits, . _ - only"
+  [[ -z "${c_expect[$name]:-}" ]] || die "$file: a second case named $name"
+  repo="" pr="" base="" head="" patch="" expect="" must=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+    [[ "$line" =~ ^([a-z_]+)=(.*)$ ]] || die "$file: not key=value: $line"
+    key="${BASH_REMATCH[1]}" value="${BASH_REMATCH[2]}"
+    case "$key" in
+      repo) repo="$value" ;; pr) pr="$value" ;; base) base="$value" ;; head) head="$value" ;;
+      patch) patch="$value" ;; expect) expect="$value" ;; must_name) must=$((must + 1)) ;;
+      *) die "$file: unknown key $key" ;;
+    esac
+  done < "$file"
+  [[ -n "$repo" ]] || die "$file: no repo"
+  [[ "$pr" =~ ^[0-9]+$ ]] || die "$file: pr must be a number"
+  [[ "$base" =~ ^[0-9a-f]{40}$ ]] || die "$file: base must be a 40-hex commit"
+  [[ "$head" =~ ^[0-9a-f]{40}$ ]] || die "$file: head must be a 40-hex commit"
+  [[ "$expect" == approve || "$expect" == request-changes ]] || die "$file: expect must be approve or request-changes"
+  [[ "$expect" == approve && $must -gt 0 ]] && die "$file: a case expected to be approved names no defects"
+  if [[ -n "$patch" ]]; then
+    [[ "$patch" =~ ^[A-Za-z0-9._-]+$ ]] || die "$file: patch must be a file name next to the case"
+    patch="$(dirname "$file")/$patch"
+    [[ -s "$patch" ]] || die "$file: no patch file $patch"
+  fi
+  c_repo[$name]="$repo" c_pr[$name]="$pr" c_base[$name]="$base" c_head[$name]="$head"
+  c_patch[$name]="$patch" c_expect[$name]="$expect" c_names[$name]="$must"
+  names+=("$name")
+done
+
+# --- one local copy per repository, with every case's commits ------------------------------------------------------
+declare -A cache=()
+caches=0
+fetch() { # fetch <repo>: cache[repo] is a bare copy holding all its branches and PR heads
+  local repo="$1" dir
+  if [[ -z "${cache[$repo]:-}" ]]; then
+    dir="$out/work/cache-$caches"; caches=$((caches + 1))
+    git init --quiet --bare "$dir"
+    git -C "$dir" fetch --quiet "$repo" '+refs/heads/*:refs/heads/*' '+refs/pull/*/head:refs/pull/*' 2>/dev/null \
+      || git -C "$dir" fetch --quiet "$repo" '+refs/heads/*:refs/heads/*' \
+      || die "could not fetch $repo"
+    cache[$repo]="$dir"
+  fi
+}
+for name in "${names[@]}"; do
+  fetch "${c_repo[$name]}"
+  dir="${cache[${c_repo[$name]}]}"
+  for sha in "${c_base[$name]}" "${c_head[$name]}"; do
+    git -C "$dir" cat-file -e "$sha^{commit}" 2>/dev/null || die "$name: commit $sha is not in ${c_repo[$name]}"
+  done
+done
+
+# --- the runs ----------------------------------------------------------------------------------------------------
+spent=0
+over() { awk -v s="$spent" -v b="$budget" 'BEGIN { exit !(s >= b) }'; }
+printf 'case\trun\texpect\tverdict\tright\tcost_usd\n' > "$out/results.tsv"
+for name in "${names[@]}"; do
+  for ((run = 1; run <= runs; run++)); do
+    if over; then
+      printf '%s\t%s\t%s\tnot-run\tno\t0\n' "$name" "$run" "${c_expect[$name]}" >> "$out/results.tsv"
+      continue
+    fi
+    pr_dir="$out/work/$name-$run"
+    rm -rf "$pr_dir"
+    git init --quiet "$pr_dir"
+    git -C "$pr_dir" fetch --quiet "${cache[${c_repo[$name]}]}" '+refs/*:refs/cache/*'
+    git -C "$pr_dir" update-ref refs/remotes/origin/main "${c_base[$name]}"
+    git -C "$pr_dir" -c advice.detachedHead=false checkout --quiet --detach "${c_head[$name]}"
+    if [[ -n "${c_patch[$name]}" ]]; then
+      git -C "$pr_dir" apply --index "${c_patch[$name]}" || die "$name: the patch does not apply on its head"
+      git -C "$pr_dir" -c user.name=reviewer-eval -c user.email=reviewer-eval@invalid \
+        commit --quiet -m "change under review"
+    fi
+    sha="$(git -C "$pr_dir" rev-parse HEAD)"
+    state="$out/work/state-$name-$run" outputs="$out/work/outputs-$name-$run"
+    rm -rf "$state"; : > "$outputs"
+    # The service's review, as factory-review.yml runs it: a risk:high PR (nothing merges on the verdict).
+    if ! (unset GITHUB_STEP_SUMMARY
+          FACTORY_STATE="$state" GITHUB_OUTPUT="$outputs" FACTORY_PLUGIN_DIR="$plugin_dir" \
+          PR="${c_pr[$name]}" SHA="$sha" PR_DIR="$pr_dir" TIER=high \
+          "$review_script" review > "$out/work/log-$name-$run" 2>&1); then
+      echo "reviewer-eval: $name run $run: the review stopped: $(tail -n 1 "$out/work/log-$name-$run")" >&2
+    fi
+    verdict="$(sed -n 's/^verdict=//p' "$outputs" | tail -n 1)"
+    case "$verdict" in approve) got=approve ;; reject) got=request-changes ;; skipped) got=skipped ;; *) got=none ;; esac
+    right=no; [[ "$got" == "${c_expect[$name]}" ]] && right=yes
+    cost="$(jq -r '.total_cost_usd // 0' "$state/review.json" 2>/dev/null || echo 0)"
+    [[ "$cost" =~ ^[0-9]+(\.[0-9]+)?([eE]-?[0-9]+)?$ ]] || cost=0
+    spent="$(awk -v s="$spent" -v c="$cost" 'BEGIN { printf "%.4f", s + c }')"
+    [[ -s "$state/review.md" ]] && cp "$state/review.md" "$out/reviews/$name-$run.md"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$run" "${c_expect[$name]}" "$got" "$right" "$cost" >> "$out/results.tsv"
+    echo "reviewer-eval: $name run $run: expected ${c_expect[$name]}, got $got"
+  done
+done
+
+# --- the report --------------------------------------------------------------------------------------------------
+report="$out/report.md"
+awk -F '\t' -v runs="$runs" -v spent="$spent" -v budget="$budget" '
+  NR == 1 { next }
+  {
+    key = $1; if (!(key in seen)) { seen[key] = 1; order[++n] = key; expect[key] = $3 }
+    if ($4 == "not-run") { notrun[key]++; skippedruns++; next }
+    done[key]++; if ($5 == "yes") right[key]++
+    if ($3 == "request-changes") { bad++; if ($4 == "request-changes") caught++ }
+    else { good++; if ($4 == "request-changes") alarms++ }
+    if ($4 == "none" || $4 == "skipped") noverdict++
+  }
+  function pct(a, b) { return b ? sprintf("%d%% (%d of %d)", (100 * a / b) + 0.5, a, b) : "no runs" }
+  END {
+    print "## Reviewer eval"
+    print ""
+    print "| Case | Expected | Right |"
+    print "|---|---|---|"
+    for (i = 1; i <= n; i++) {
+      k = order[i]; cell = (right[k] + 0) " of " (done[k] + 0)
+      if (notrun[k]) cell = cell ", " notrun[k] " not run (budget)"
+      print "| " k " | " expect[k] " | " cell " |"
+    }
+    print ""
+    print "- **Catch rate** (bad cases, review asked for changes): " pct(caught, bad)
+    print "- **False-alarm rate** (good cases, review asked for changes anyway): " pct(alarms, good)
+    if (noverdict) print "- Runs with no verdict (counted wrong): " noverdict
+    if (skippedruns) print "- Runs not started because the budget of $" budget " was reached: " skippedruns
+    print "- Cost: $" spent " for " runs " run(s) per case"
+    print ""
+    print "Catch rate counts the verdict only. Whether the review named the right defect is graded from ADR 0038 step 3."
+  }' "$out/results.tsv" > "$report"
+[[ -z "${EVAL_REPORT:-}" ]] || cp "$report" "$EVAL_REPORT"
+cat "$report"
+echo
+echo "reviewer-eval: results in $out"
