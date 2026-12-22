@@ -25,6 +25,9 @@ changes only when an application hits a gap or a defect blocks one.
 4. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
    focus ring on the h1, one weak abort test. Open as an issue when wanted.
 5. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
+6. **Dependabot's Maven Wrapper step can't see GitHub Packages:** on market-rates' factory-parent 2.2.2 bump (PR #28)
+   Dependabot reported a configuration error: its wrapper run looks for factory-parent on Maven Central only. The
+   bump PR itself was correct. Expect the same error on every factory-parent bump until this is looked at.
 
 ## Acceptance (2026-12-11)
 - **Deploy (C1 step 4):** market-rates promotion PR #21 (staging to `807607f`) merged at 00:07 UTC; Flux on the
@@ -54,7 +57,7 @@ A5 (except the light version), A6, and F4–F5 (contract, OIDC login;
 ## Applications
 | App | State | Open |
 |---|---|---|
-| market-rates | Specs 0001, 0002; factory-parent 2.2.1 (its image scan fails on CVE-2026-118028, Tomcat; fixed by factory-parent 2.2.2, then its Dependabot PR); staging at `807607f`, prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) and Dependabot #17 wait for review. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
+| market-rates | Specs 0001, 0002; factory-parent 2.2.2 (Spring Boot 4.2.1, fixes CVE-2026-118028; PR #28); staging at `af5fbae` (PR #29, green in Flux 2026-12-22), prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) and Dependabot #17 wait for review. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
 | market-rates-web | Spec 0001 built (PR #3): rates list and detail; web-pipeline 0.3.2 | Staging and prod at `d0153f2` (signed), green in Flux; both behind Traefik with market-rates' `/api` (`market-rates-staging.localhost`, `market-rates.localhost`), checked by the owner in a browser on 2026-12-11 |
 | demo-service | Factory test bed | — |
 
