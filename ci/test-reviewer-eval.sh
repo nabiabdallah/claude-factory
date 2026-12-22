@@ -27,12 +27,18 @@ badsha="$(g rev-parse HEAD)"
 g checkout --quiet main
 
 # --- the stand-in reviewer: asks for changes when the diff holds PLANTED_BUG ---------------------------------------
-# STANDIN_MODE: right (default), wrong (the opposite verdict), none (no verdict line). Records each prompt.
+# STANDIN_MODE: right (default), wrong (the opposite verdict), none (no verdict line), talks (a normal review that
+# mentions usage limits). STANDIN_LIMIT_AFTER=n: from the (n+1)th call, the CLI's usage-limit error. STANDIN_COST:
+# the cost it reports (default 0.5). Records each prompt.
 cat > "$work/standin" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$1" == --print ]] || { echo "stand-in: expected --print first" >&2; exit 2; }
 prompt="$2"
+if [[ -n "${STANDIN_LIMIT_AFTER:-}" ]] && (( $(grep -c '^=====' "$STANDIN_LOG" || true) >= STANDIN_LIMIT_AFTER )); then
+  jq -n '{is_error: true, result: "Claude AI usage limit reached|1893456000", total_cost_usd: 0}'
+  exit 1
+fi
 printf '%s\n=====\n' "$prompt" >> "$STANDIN_LOG"
 diff="$(sed -n 's/.*The diff is in \([^;]*\);.*/\1/p' <<<"$prompt" | head -n 1)"
 [[ -s "$diff" ]] || { echo "stand-in: no diff in the prompt" >&2; exit 2; }
@@ -41,13 +47,15 @@ else v="VERDICT: APPROVE"; w="VERDICT: REQUEST CHANGES"; fi
 case "${STANDIN_MODE:-right}" in
   wrong) v="$w" ;;
   none) v="I could not decide." ;;
+  talks) v="NIT: the poll could hit the provider's usage limit if the interval drops.
+$v" ;;
 esac
 jq -n --arg r "MUST FIX: per the stand-in
-$v" '{result: $r, total_cost_usd: 0.5}'
+$v" --argjson c "${STANDIN_COST:-0.5}" '{result: $r, total_cost_usd: $c}'
 SH
 chmod +x "$work/standin"
 export FACTORY_AGENT_CMD="$work/standin" STANDIN_LOG="$work/prompts.log"
-unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY EVAL_REPORT || true
+unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY EVAL_REPORT EVAL_MAX_BUDGET_USD EVAL_RUNS || true
 
 cases="$work/cases"; mkdir -p "$cases"
 mkcase() { # mkcase <name> <head> <expect> [extra lines...]
@@ -82,7 +90,7 @@ if EVAL_RUNS=2 run "$work/o1" "$cases/good.case" "$cases/bad.case" "$cases/plant
   grep -q '| planted | request-changes | 2 of 2 |' "$r" && ok "a planted patch is applied and caught" || bad "planted case score"
   grep -q 'Catch rate.*100% (4 of 4)' "$r" && ok "catch rate 100% (4 of 4)" || bad "catch rate: $(grep Catch "$r")"
   grep -q 'False-alarm rate.*0% (0 of 2)' "$r" && ok "false-alarm rate 0% (0 of 2)" || bad "false alarms: $(grep False "$r")"
-  grep -q 'Cost: \$3.0000' "$r" && ok "cost adds up (6 reviews at \$0.50)" || bad "cost: $(grep Cost "$r")"
+  grep -q 'Estimated cost: \$3.0000 at API list prices' "$r" && ok "cost adds up (6 reviews at \$0.50)" || bad "cost: $(grep Cost "$r")"
   [[ "$(grep -c '^=====' "$STANDIN_LOG")" -eq 6 ]] && ok "six reviews ran" || bad "reviews run: $(grep -c '^=====' "$STANDIN_LOG")"
   grep -q 'You review the change set' "$STANDIN_LOG" \
     && ok "the prompt carries this checkout's brief" || bad "the brief is not in the prompt"
@@ -119,6 +127,34 @@ if EVAL_MAX_BUDGET_USD=1 EVAL_RUNS=3 run "$work/o4" "$cases/good.case"; then
     && ok "budget \$1: two reviews at \$0.50, the third not started" || bad "budget: $(cat "$r")"
 else
   bad "a run over budget failed (it should stop and report)"
+fi
+
+# --- 4b. the default budget is $10 ----------------------------------------------------------------------------------
+if STANDIN_COST=4 EVAL_RUNS=4 run "$work/o4b" "$cases/good.case"; then
+  grep -q '| good | approve | 3 of 3, 1 not run (budget) |' "$work/o4b/report.md" \
+    && ok "default budget \$10: reviews at \$4 stop after the third" || bad "default budget: $(cat "$work/o4b/report.md")"
+else
+  bad "a run at the default budget failed"
+fi
+
+# --- 4c. the usage limit stops the eval; nothing after it counts as wrong ------------------------------------------
+: > "$STANDIN_LOG"
+if STANDIN_LIMIT_AFTER=1 EVAL_RUNS=2 run "$work/o4c" "$cases/good.case" "$cases/bad.case"; then
+  r="$work/o4c/report.md"
+  grep -q '| good | approve | 1 of 1, 1 not run (usage limit) |' "$r" && grep -q '| bad | request-changes | 0 of 0, 2 not run (usage limit) |' "$r" \
+    && ok "usage limit: the run that hit it and every later one are not run, none counted wrong" || bad "usage limit cells: $(cat "$r")"
+  grep -q "Stopped at the subscription's usage limit\*\* (resets 2030-01-01 00:00 UTC): 3 run(s) not done" "$r" \
+    && ok "usage limit: the report gives the reset time" || bad "usage limit line: $(grep -i limit "$r")"
+  grep -q 'Catch rate.*no runs' "$r" && ok "usage limit: no catch rate from runs that didn't happen" || bad "catch rate after limit: $(grep Catch "$r")"
+  [[ "$(grep -c '^=====' "$STANDIN_LOG")" -eq 1 ]] && ok "usage limit: no review is tried after it" || bad "reviews tried after the limit"
+else
+  bad "a run that hit the usage limit failed (it should stop and report)"
+fi
+if STANDIN_MODE=talks EVAL_RUNS=1 run "$work/o4d" "$cases/good.case"; then
+  grep -q '| good | approve | 1 of 1 |' "$work/o4d/report.md" && ! grep -q 'usage limit\*\*' "$work/o4d/report.md" \
+    && ok "a normal review that mentions usage limits is not a limit" || bad "talks: $(cat "$work/o4d/report.md")"
+else
+  bad "a review mentioning usage limits failed the eval"
 fi
 
 # --- 5. bad cases are refused before any review --------------------------------------------------------------------

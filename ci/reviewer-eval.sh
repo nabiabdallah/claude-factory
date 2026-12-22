@@ -13,10 +13,13 @@
 #   must_name  optional, repeatable: a defect the review must name (graded by ADR 0038's step 3; listed here only)
 # Environment:
 #   EVAL_RUNS            runs per case (default 3)
-#   EVAL_MAX_BUDGET_USD  stop starting reviews once their total cost reaches this (default 50)
+#   EVAL_MAX_BUDGET_USD  stop starting reviews once their total cost reaches this (default 10). The cost is the
+#                        CLI's own estimate at API list prices: on a subscription it measures work, it is not billed.
 #   EVAL_OUT             where results go (default: a new temporary directory, printed at the end)
 #   EVAL_REPORT          optional: also write the Markdown report to this file
 #   CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, and the pinned CLI on PATH; FACTORY_AGENT_CMD for a stand-in.
+# The subscription's usage limit stops the eval: the run that hit it and every later one are "not run (usage limit)",
+# never wrong, and the report gives the reset time (detected as factory-step.sh does, ADR 0030).
 # The report counts a run as right when its verdict is the expected one; a missing verdict is wrong. It exits 0
 # whatever the scores (the eval is advisory) and non-zero only when it can't run: a bad case, a fetch that fails.
 # Tested by ci/test-reviewer-eval.sh with a stand-in reviewer and a local repository.
@@ -31,7 +34,7 @@ plugin_dir="$root/plugins/java-pipeline"
 
 runs="${EVAL_RUNS:-3}"
 [[ "$runs" =~ ^[1-9][0-9]?$ ]] || die "EVAL_RUNS must be 1 to 99"
-budget="${EVAL_MAX_BUDGET_USD:-50}"
+budget="${EVAL_MAX_BUDGET_USD:-10}"
 [[ "$budget" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "EVAL_MAX_BUDGET_USD must be a number"
 out="${EVAL_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/reviewer-eval.XXXXXX")}"
 mkdir -p "$out/reviews" "$out/work"
@@ -100,12 +103,29 @@ for name in "${names[@]}"; do
   done
 done
 
+# Did the review stop at the subscription's usage limit? The same rule as factory-step.sh's usage_limit_reset (ADR
+# 0030): only an error result counts, only a short one. Prints the reset time (epoch seconds), or now plus
+# FACTORY_LIMIT_PAUSE_HOURS (default 5) when the message gives none.
+usage_limit_reset() { # usage_limit_reset <exit status> <review.json>
+  local msg epoch
+  msg="$(jq -r 'select(type == "object") | select(.is_error == true or $ARGS.named.status != "0") | .result | strings | select(length < 300)' \
+    --arg status "$1" "$2" 2>/dev/null)" || return 1
+  [[ "$msg" =~ [Uu]sage\ limit|[Hh]it\ your\ limit|[Ll]imit\ reached ]] || return 1
+  epoch="$(grep -oE '\|[0-9]{10}' <<<"$msg" | head -n 1 | tr -d '|' || true)"
+  [[ -n "$epoch" ]] || epoch=$(( $(date +%s) + ${FACTORY_LIMIT_PAUSE_HOURS:-5} * 3600 ))
+  echo "$epoch"
+}
+
 # --- the runs ----------------------------------------------------------------------------------------------------
-spent=0
+spent=0 limit_until=""
 over() { awk -v s="$spent" -v b="$budget" 'BEGIN { exit !(s >= b) }'; }
 printf 'case\trun\texpect\tverdict\tright\tcost_usd\n' > "$out/results.tsv"
 for name in "${names[@]}"; do
   for ((run = 1; run <= runs; run++)); do
+    if [[ -n "$limit_until" ]]; then
+      printf '%s\t%s\t%s\tnot-run-limit\tno\t0\n' "$name" "$run" "${c_expect[$name]}" >> "$out/results.tsv"
+      continue
+    fi
     if over; then
       printf '%s\t%s\t%s\tnot-run\tno\t0\n' "$name" "$run" "${c_expect[$name]}" >> "$out/results.tsv"
       continue
@@ -125,12 +145,18 @@ for name in "${names[@]}"; do
     state="$out/work/state-$name-$run" outputs="$out/work/outputs-$name-$run"
     rm -rf "$state"; : > "$outputs"
     # The service's review, as factory-review.yml runs it: a risk:high PR (nothing merges on the verdict).
-    if ! (unset GITHUB_STEP_SUMMARY
-          FACTORY_STATE="$state" GITHUB_OUTPUT="$outputs" FACTORY_PLUGIN_DIR="$plugin_dir" \
-          PR="${c_pr[$name]}" SHA="$sha" PR_DIR="$pr_dir" TIER=high \
-          "$review_script" review > "$out/work/log-$name-$run" 2>&1); then
-      echo "reviewer-eval: $name run $run: the review stopped: $(tail -n 1 "$out/work/log-$name-$run")" >&2
+    rc=0
+    (unset GITHUB_STEP_SUMMARY
+     FACTORY_STATE="$state" GITHUB_OUTPUT="$outputs" FACTORY_PLUGIN_DIR="$plugin_dir" \
+     PR="${c_pr[$name]}" SHA="$sha" PR_DIR="$pr_dir" TIER=high \
+     "$review_script" review > "$out/work/log-$name-$run" 2>&1) || rc=$?
+    if reset="$(usage_limit_reset "$rc" "$state/review.json")"; then
+      limit_until="$reset"
+      printf '%s\t%s\t%s\tnot-run-limit\tno\t0\n' "$name" "$run" "${c_expect[$name]}" >> "$out/results.tsv"
+      echo "reviewer-eval: $name run $run: the subscription's usage limit was reached; no more reviews start" >&2
+      continue
     fi
+    [[ $rc -eq 0 ]] || echo "reviewer-eval: $name run $run: the review stopped: $(tail -n 1 "$out/work/log-$name-$run")" >&2
     verdict="$(sed -n 's/^verdict=//p' "$outputs" | tail -n 1)"
     case "$verdict" in approve) got=approve ;; reject) got=request-changes ;; skipped) got=skipped ;; *) got=none ;; esac
     right=no; [[ "$got" == "${c_expect[$name]}" ]] && right=yes
@@ -145,11 +171,14 @@ done
 
 # --- the report --------------------------------------------------------------------------------------------------
 report="$out/report.md"
-awk -F '\t' -v runs="$runs" -v spent="$spent" -v budget="$budget" '
+limit_text=""
+[[ -z "$limit_until" ]] || limit_text="$(date -u -d "@$limit_until" '+%Y-%m-%d %H:%M UTC')"
+awk -F '\t' -v runs="$runs" -v spent="$spent" -v budget="$budget" -v limit="$limit_text" '
   NR == 1 { next }
   {
     key = $1; if (!(key in seen)) { seen[key] = 1; order[++n] = key; expect[key] = $3 }
     if ($4 == "not-run") { notrun[key]++; skippedruns++; next }
+    if ($4 == "not-run-limit") { limited[key]++; limitedruns++; next }
     done[key]++; if ($5 == "yes") right[key]++
     if ($3 == "request-changes") { bad++; if ($4 == "request-changes") caught++ }
     else { good++; if ($4 == "request-changes") alarms++ }
@@ -164,6 +193,7 @@ awk -F '\t' -v runs="$runs" -v spent="$spent" -v budget="$budget" '
     for (i = 1; i <= n; i++) {
       k = order[i]; cell = (right[k] + 0) " of " (done[k] + 0)
       if (notrun[k]) cell = cell ", " notrun[k] " not run (budget)"
+      if (limited[k]) cell = cell ", " limited[k] " not run (usage limit)"
       print "| " k " | " expect[k] " | " cell " |"
     }
     print ""
@@ -171,7 +201,8 @@ awk -F '\t' -v runs="$runs" -v spent="$spent" -v budget="$budget" '
     print "- **False-alarm rate** (good cases, review asked for changes anyway): " pct(alarms, good)
     if (noverdict) print "- Runs with no verdict (counted wrong): " noverdict
     if (skippedruns) print "- Runs not started because the budget of $" budget " was reached: " skippedruns
-    print "- Cost: $" spent " for " runs " run(s) per case"
+    if (limitedruns) print "- **Stopped at the subscription'"'"'s usage limit** (resets " limit "): " limitedruns " run(s) not done. The scores cover only the runs before it."
+    print "- Estimated cost: $" spent " at API list prices (on a subscription, a measure of work, not a bill), " runs " run(s) per case"
     print ""
     print "Catch rate counts the verdict only. Whether the review named the right defect is graded from ADR 0038 step 3."
   }' "$out/results.tsv" > "$report"

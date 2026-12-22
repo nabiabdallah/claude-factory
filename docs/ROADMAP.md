@@ -15,7 +15,8 @@ changes only when an application hits a gap or a defect blocks one.
 ## Next
 1. **Reviewer eval** (A6, first part; [plan](plans/A6-reviewer-eval.md), ADR 0038, approved 2026-12-22): step 2 built
    (cases from market-rates PRs #5, #11, #28 and #30, `ci/reviewer-eval.sh`, its test). Step 3: planted cases, the
-   rubric grader, `reviewer-eval.yml` and the first real run's baseline.
+   rubric grader, `reviewer-eval.yml` (by hand only: it spends the owner's Pro limits) and a first baseline at one
+   run per case, after the owner measures one review's cost in Settings → Usage.
 2. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.

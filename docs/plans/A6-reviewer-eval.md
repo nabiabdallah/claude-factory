@@ -1,7 +1,9 @@
 # Plan: A6 (first part), measure the independent reviewer
 
 Status: approved by the owner on 2026-12-22, all five recommendations ([ADR 0038](../factory-adr/0038-reviewer-eval.md)).
-Step 2 is built (cases 1 to 5, the runner and its test); step 3 is next. This file is deleted when the last step merges.
+Amended the same day: decision 3 is now "by hand only", the default budget is 10, a usage limit stops the eval, and
+the first baseline is one run per case (the reviews run on the owner's Pro subscription). Step 2 is built (cases 1 to
+5, the runner and its test); step 3 is next. This file is deleted when the last step merges.
 
 ## Goal
 Give the independent reviewer a score, so a change to it (its brief, the review prompt, the CLI or the model) shows
@@ -61,8 +63,7 @@ nothing today would tell us whether the independent reviewer would do better on 
 
    A run passes when the verdict is right and, for a bad case, every listed defect is named.
 
-4. **A workflow**, `reviewer-eval.yml` in claude-factory (decision 3). It runs on pull requests that change the
-   reviewer's brief, the review part of `risk-tier.sh`, or the CLI pin, and by hand. It holds the Claude credential
+4. **A workflow**, `reviewer-eval.yml` in claude-factory (decision 3). It runs by hand only (amended 2026-12-22). It holds the Claude credential
    with the same isolation as `factory-review.yml`: never for a branch from another repository, read-only tools for
    the reviewer, a budget cap per run (`EVAL_MAX_BUDGET_USD`).
 
@@ -87,15 +88,22 @@ Each has a recommendation. Strike the one you don't want, or write another.
    those PRs before answering. If a review there found something real, that case moves to REQUEST CHANGES.
 2. **Runs per case.** Recommended: 3. Five gives steadier numbers at about two-thirds more cost.
 3. **When it runs.** Recommended: when the brief, the review prompt or the CLI pin changes, plus by hand. No
-   schedule: the model only changes when the CLI pin changes.
+   schedule: the model only changes when the CLI pin changes. **Amended by the owner on 2026-12-22: by hand only**, so
+   he decides when his subscription's limits are spent.
 4. **Advisory or blocking.** Recommended: advisory, as a comment. Making it a required check with a minimum score is
    a guardrail change for later, once there's a baseline to set the minimum from.
 5. **Grader.** Recommended: a Claude call with a fixed rubric for "named the defect". You check its judgments on the
    first run by reading the reviews yourself.
 
 ## Cost
-Each run of the full set is about 30 reviews plus 30 short grading calls. The ledger (ADR 0030) records what reviews
-cost today; the first eval run reports its own total, and `EVAL_MAX_BUDGET_USD` stops it if it runs over.
+The reviews run on the owner's Pro subscription: what counts is its five-hour and weekly limits, shared with all his
+other Claude use, not dollars. The dollar figures the CLI reports are estimates at API list prices, a measure of work.
+- **Measure first:** note Settings → Usage, run one review of the smallest case
+  (`EVAL_RUNS=1 ci/reviewer-eval.sh evals/reviewer/cases/04-pr30-asset-id-fix.case`), note it again. PR #5's case is
+  about ten times larger.
+- **Brakes:** `EVAL_MAX_BUDGET_USD` (default 10) stops new reviews; reaching the usage limit stops the eval and
+  reports the reset time, and no run after it counts as wrong.
+- **First baseline:** one run per case. Three once the cost is known.
 
 ## Steps
 1. This plan, approved.

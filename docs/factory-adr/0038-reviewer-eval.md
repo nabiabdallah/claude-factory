@@ -27,9 +27,17 @@ the reviewer is measured, and the owner's next goal is fewer interventions (road
   missing verdict counts as wrong.
 - **Whether a review named the defect** is graded by a second Claude call with a fixed rubric (step 3 of the plan).
   Until then, the catch rate counts verdicts only, and the report says so.
-- **It runs when the brief, the review part of `risk-tier.sh` or the CLI pin changes, and by hand** (step 3), never
-  on a branch from another repository, with a total budget (`EVAL_MAX_BUDGET_USD`, default 50) after which no new
-  review starts.
+- **It runs by hand only** (step 3's workflow is dispatched, never triggered by a change), never on a branch from
+  another repository. The reviews run on the owner's Pro subscription, whose five-hour and weekly limits are shared
+  with everything else he uses Claude for, so he chooses when to spend them. (The plan recommended running on every
+  change to the reviewer; the owner changed that on 2026-12-22, once the subscription's limits were weighed.)
+- **Two brakes.** A total budget, `EVAL_MAX_BUDGET_USD` (default 10), after which no new review starts. The figure is
+  the CLI's estimate at API list prices: on a subscription it measures work, it is not billed. And the usage limit:
+  when a review stops at it (detected as `factory-step.sh` does, ADR 0030), no further review starts, the runs not
+  done are reported as such, never as wrong, and the report gives the reset time.
+- **The first baseline is one run per case** (`EVAL_RUNS=1`). What a review costs on the subscription is measured
+  first, by the owner comparing Settings → Usage before and after a single small case. Three runs per case follow
+  once that cost is known.
 - **Advisory.** The report is a comment and a results file; no merge rule reads it. Making it a required check with a
   minimum score, or letting a score allow features to merge by themselves, is a later decision with its own ADR, once
   a baseline exists.
@@ -45,7 +53,9 @@ the reviewer is measured, and the owner's next goal is fewer interventions (road
 ## Consequences
 - Positive: a change to the reviewer comes with numbers, and a real miss turns into a regression case.
 - Positive: a baseline from which the owner can later set a minimum score.
-- Negative: each full run costs about 15 reviews today (30 with the planted cases), plus grading. The budget cap and
-  the narrow trigger keep it to changes that need it.
+- Negative: a full run is 5 reviews per run-per-case today (10 with the planted cases), plus grading, all from the
+  owner's subscription limits. Running by hand, the budget cap and the usage-limit stop keep that his choice.
+- Negative: a change to the reviewer is not measured unless the owner runs the eval. The PR that changes it should
+  say so.
 - Negative: 10 cases are few; one case is 10 points. The first numbers are a baseline, not a verdict.
 - Java only: web-pipeline has no independent reviewer yet (ADR 0035).
