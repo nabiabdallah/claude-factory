@@ -4,6 +4,13 @@ All notable changes to the shared Maven build, newest first ([Keep a Changelog](
 [semver](https://semver.org/)). Each version is tagged `factory-parent-vX.Y.Z`; the tag publishes it to GitHub
 Packages. Services get it through a Dependabot PR. Decisions are in `docs/factory-adr/`.
 
+## [2.2.2] - 2026-12-22
+
+- Spring Boot 4.2.1 (from 4.2.0). Its Tomcat fixes CVE-2026-118028, which fails the services' image scan on 2.2.1
+  (seen on market-rates).
+
+**Upgrading:** merge the Dependabot PR to 2.2.2. A Spring Boot patch release; nothing else changes.
+
 ## [2.2.1] - 2026-12-11
 
 - Base image digest updated (PR #70): the distroless `java21-debian13:nonroot` build `sha256:249e69f52732…`, with
