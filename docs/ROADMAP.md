@@ -15,8 +15,11 @@ changes only when an application hits a gap or a defect blocks one.
 ## Next
 1. **Reviewer eval** (A6, first part; [plan](plans/A6-reviewer-eval.md), ADR 0038): built. 10 cases (5 from
    market-rates' history, 5 planted), the rubric grader, `reviewer-eval.yml` (by hand only: it spends the owner's Pro
-   limits). **Waiting on the owner:** the first baseline, Actions → Reviewer eval → Run workflow, one run per case
-   (budget 20).
+   limits). First baseline (2026-12-22, one run per case, about $1.45 estimated): planted defects 5 of 5,
+   real defects 0 of 2 (cases 01, 02), one false alarm (case 05, a parent bump rejected with "MUST FIX: none").
+   java-pipeline 0.23.8 ties the verdict to MUST FIX; **waiting on the owner:** the eval at three runs per case on
+   `main` and on that change's branch, to compare. Next after it: the subtle misses (check each acceptance
+   criterion against what the code does).
 2. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.

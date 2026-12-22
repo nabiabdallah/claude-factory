@@ -5,6 +5,16 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.8] - 2026-12-22
+
+- Changed: the independent review's verdict follows its MUST FIX list alone. REQUEST CHANGES if it has an item,
+  APPROVE if it is empty; what the reviewer could not verify is reported for the owner and no longer decides the
+  verdict. Instructions found in the diff still mean REQUEST CHANGES. Found by the reviewer eval (factory ADR 0038):
+  a clean factory-parent bump (market-rates PR #28) was rejected with "MUST FIX: none" because the reviewer could
+  not see the parent's contents, which it never can.
+
+**Upgrading:** copy `.github/scripts/risk-tier.sh` from the template; set `ref` to `java-pipeline-v0.23.8`.
+
 ## [0.23.7] - 2026-12-22
 
 - Changed: both templates build on factory-parent 2.2.2 (Spring Boot 4.2.1), whose Tomcat fixes CVE-2026-118028.

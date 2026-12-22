@@ -171,6 +171,7 @@ fresh src/main/A.java; review approve
 args="$(cat "$FAKE_GH/agent-args")"
 [[ "$args" == *'--allowedTools Read Grep Glob'* && "$args" != *bypassPermissions* ]] && ok "review: read-only tools, no bypass" || bad "review: tools not read-only: $args"
 [[ "$args" == *"Review the diff."* && "$args" != *"name: code-reviewer"* && "$args" == *"VERDICT: APPROVE"* ]] && ok "review: the pinned plugin's code-reviewer brief and the verdict line are in the prompt" || bad "review: prompt incomplete"
+[[ "$args" == *"The verdict follows your MUST FIX list alone"* && "$args" == *"it does not decide"*"the verdict"* ]] && ok "review: the prompt ties the verdict to MUST FIX, not to what could not be verified" || bad "review: no verdict rule in the prompt"
 [[ "$args" == *"risk:high"* && "$args" == *"production code"* ]] && ok "review: a high PR's prompt says it is not limited to docs and tests" || bad "review: prompt for a high PR: $args"
 cwd="$(cat "$FAKE_GH/agent-cwd")"
 [[ "$cwd" != "$pr"* && -z "$(ls -A "$cwd")" ]] && ok "review: starts in an empty directory, not the PR checkout" || bad "review: wrong cwd $cwd"
