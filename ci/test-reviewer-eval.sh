@@ -129,10 +129,10 @@ else
   bad "a run over budget failed (it should stop and report)"
 fi
 
-# --- 4b. the default budget is $10 ----------------------------------------------------------------------------------
-if STANDIN_COST=4 EVAL_RUNS=4 run "$work/o4b" "$cases/good.case"; then
-  grep -q '| good | approve | 3 of 3, 1 not run (budget) |' "$work/o4b/report.md" \
-    && ok "default budget \$10: reviews at \$4 stop after the third" || bad "default budget: $(cat "$work/o4b/report.md")"
+# --- 4b. the default budget is $20 ----------------------------------------------------------------------------------
+if STANDIN_COST=4 EVAL_RUNS=6 run "$work/o4b" "$cases/good.case"; then
+  grep -q '| good | approve | 5 of 5, 1 not run (budget) |' "$work/o4b/report.md" \
+    && ok "default budget \$20: reviews at \$4 stop after the fifth" || bad "default budget: $(cat "$work/o4b/report.md")"
 else
   bad "a run at the default budget failed"
 fi

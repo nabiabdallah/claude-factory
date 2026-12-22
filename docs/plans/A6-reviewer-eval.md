@@ -1,7 +1,7 @@
 # Plan: A6 (first part), measure the independent reviewer
 
 Status: approved by the owner on 2026-12-22, all five recommendations ([ADR 0038](../factory-adr/0038-reviewer-eval.md)).
-Amended the same day: decision 3 is now "by hand only", the default budget is 10, a usage limit stops the eval, and
+Amended the same day: decision 3 is now "by hand only", the default budget is 20, a usage limit stops the eval, and
 the first baseline is one run per case (the reviews run on the owner's Pro subscription). Step 2 is built (cases 1 to
 5, the runner and its test); step 3 is next. This file is deleted when the last step merges.
 
@@ -98,12 +98,10 @@ Each has a recommendation. Strike the one you don't want, or write another.
 ## Cost
 The reviews run on the owner's Pro subscription: what counts is its five-hour and weekly limits, shared with all his
 other Claude use, not dollars. The dollar figures the CLI reports are estimates at API list prices, a measure of work.
-- **Measure first:** note Settings → Usage, run one review of the smallest case
-  (`EVAL_RUNS=1 ci/reviewer-eval.sh evals/reviewer/cases/04-pr30-asset-id-fix.case`), note it again. PR #5's case is
-  about ten times larger.
-- **Brakes:** `EVAL_MAX_BUDGET_USD` (default 10) stops new reviews; reaching the usage limit stops the eval and
+- **Brakes:** `EVAL_MAX_BUDGET_USD` (default 20, the owner's choice; not measured against his limits yet) stops new
+  reviews; reaching the usage limit stops the eval and
   reports the reset time, and no run after it counts as wrong.
-- **First baseline:** one run per case. Three once the cost is known.
+- **First baseline:** one run per case; its report gives the estimated cost. Three runs per case once that is known.
 
 ## Steps
 1. This plan, approved.

@@ -31,13 +31,14 @@ the reviewer is measured, and the owner's next goal is fewer interventions (road
   another repository. The reviews run on the owner's Pro subscription, whose five-hour and weekly limits are shared
   with everything else he uses Claude for, so he chooses when to spend them. (The plan recommended running on every
   change to the reviewer; the owner changed that on 2026-12-22, once the subscription's limits were weighed.)
-- **Two brakes.** A total budget, `EVAL_MAX_BUDGET_USD` (default 10), after which no new review starts. The figure is
+- **Two brakes.** A total budget, `EVAL_MAX_BUDGET_USD` (default 20, set by the owner on 2026-12-22), after which no
+  new review starts. The figure is
   the CLI's estimate at API list prices: on a subscription it measures work, it is not billed. And the usage limit:
   when a review stops at it (detected as `factory-step.sh` does, ADR 0030), no further review starts, the runs not
   done are reported as such, never as wrong, and the report gives the reset time.
-- **The first baseline is one run per case** (`EVAL_RUNS=1`). What a review costs on the subscription is measured
-  first, by the owner comparing Settings → Usage before and after a single small case. Three runs per case follow
-  once that cost is known.
+- **The first baseline is one run per case** (`EVAL_RUNS=1`). What a review costs on the subscription is not
+  measured yet; the first baseline's report gives its estimated cost, and three runs per case follow once that is
+  known.
 - **Advisory.** The report is a comment and a results file; no merge rule reads it. Making it a required check with a
   minimum score, or letting a score allow features to merge by themselves, is a later decision with its own ADR, once
   a baseline exists.

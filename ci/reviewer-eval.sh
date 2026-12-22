@@ -13,7 +13,7 @@
 #   must_name  optional, repeatable: a defect the review must name (graded by ADR 0038's step 3; listed here only)
 # Environment:
 #   EVAL_RUNS            runs per case (default 3)
-#   EVAL_MAX_BUDGET_USD  stop starting reviews once their total cost reaches this (default 10). The cost is the
+#   EVAL_MAX_BUDGET_USD  stop starting reviews once their total cost reaches this (default 20). The cost is the
 #                        CLI's own estimate at API list prices: on a subscription it measures work, it is not billed.
 #   EVAL_OUT             where results go (default: a new temporary directory, printed at the end)
 #   EVAL_REPORT          optional: also write the Markdown report to this file
@@ -34,7 +34,7 @@ plugin_dir="$root/plugins/java-pipeline"
 
 runs="${EVAL_RUNS:-3}"
 [[ "$runs" =~ ^[1-9][0-9]?$ ]] || die "EVAL_RUNS must be 1 to 99"
-budget="${EVAL_MAX_BUDGET_USD:-10}"
+budget="${EVAL_MAX_BUDGET_USD:-20}"
 [[ "$budget" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "EVAL_MAX_BUDGET_USD must be a number"
 out="${EVAL_OUT:-$(mktemp -d "${TMPDIR:-/tmp}/reviewer-eval.XXXXXX")}"
 mkdir -p "$out/reviews" "$out/work"
