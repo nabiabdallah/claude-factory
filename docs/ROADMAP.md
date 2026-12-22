@@ -13,19 +13,23 @@ changes only when an application hits a gap or a defect blocks one.
 - Nothing.
 
 ## Next
-1. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
+1. **Reviewer eval** (A6, first part; [plan](plans/A6-reviewer-eval.md), ADR 0038, approved 2026-12-22): step 2 built
+   (cases from market-rates PRs #5, #11, #28 and #30, `ci/reviewer-eval.sh`, its test). Step 3: planted cases, the
+   rubric grader, `reviewer-eval.yml` (by hand only: it spends the owner's Pro limits) and a first baseline at one
+   run per case (budget 20, the owner's choice).
+2. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
    Nothing decided yet; the cluster and guardrail items need plan files.
-2. **Signing during long Sigstore outages:** CI retries the signing over about 8 minutes (java-pipeline 0.23.6,
+3. **Signing during long Sigstore outages:** CI retries the signing over about 8 minutes (java-pipeline 0.23.6,
    web-pipeline 0.3.2), but Rekor failed for hours on 2026-12-11; images were signed by rerunning the jobs later.
    Options (ADR 0009, owner's decision): sign later from a scheduled job, or sign with our own key.
-3. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
+4. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
    (factory #82 added a rule for that key only).
-4. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
+5. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
    focus ring on the h1, one weak abort test. Open as an issue when wanted.
-5. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
-6. **Dependabot's Maven Wrapper step can't see GitHub Packages:** on market-rates' factory-parent 2.2.2 bump (PR #28)
+6. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
+7. **Dependabot's Maven Wrapper step can't see GitHub Packages:** on market-rates' factory-parent 2.2.2 bump (PR #28)
    Dependabot reported a configuration error: its wrapper run looks for factory-parent on Maven Central only. The
    bump PR itself was correct. Expect the same error on every factory-parent bump until this is looked at.
 

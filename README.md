@@ -32,6 +32,7 @@ claude-factory/
 ├── docs/ONBOARDING.md                   empty machine → deployed change
 ├── docs/CLUSTER.md                      the cluster's runbook
 ├── docs/factory-adr/                    decisions about the factory itself
+├── evals/reviewer/cases/               the independent reviewer's eval: cases with known answers (ADR 0038)
 ├── ci/                                 factory CI checks (supply chain, deploy gate, build rules, releases, docs, unattended runs)
 └── README.md
 ```

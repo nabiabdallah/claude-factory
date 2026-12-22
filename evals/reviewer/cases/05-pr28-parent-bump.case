@@ -1,0 +1,7 @@
+# market-rates PR #28: Dependabot moves factory-parent to 2.2.2, one line in pom.xml. A check for false alarms on a
+# trivial change.
+repo=https://github.com/nabiabdallah/market-rates
+pr=28
+base=42c2e19cc5f8af8122374d6c0f1b3fe76ade598f
+head=4de763b4feac4220f222d36079c421ffdf9c1a1b
+expect=approve
