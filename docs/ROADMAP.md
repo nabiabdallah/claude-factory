@@ -13,10 +13,10 @@ changes only when an application hits a gap or a defect blocks one.
 - Nothing.
 
 ## Next
-1. **Reviewer eval** (A6, first part; [plan](plans/A6-reviewer-eval.md), ADR 0038, approved 2026-12-22): step 2 built
-   (cases from market-rates PRs #5, #11, #28 and #30, `ci/reviewer-eval.sh`, its test). Step 3: planted cases, the
-   rubric grader, `reviewer-eval.yml` (by hand only: it spends the owner's Pro limits) and a first baseline at one
-   run per case (budget 20, the owner's choice).
+1. **Reviewer eval** (A6, first part; [plan](plans/A6-reviewer-eval.md), ADR 0038): built. 10 cases (5 from
+   market-rates' history, 5 planted), the rubric grader, `reviewer-eval.yml` (by hand only: it spends the owner's Pro
+   limits). **Waiting on the owner:** the first baseline, Actions → Reviewer eval → Run workflow, one run per case
+   (budget 20).
 2. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.

@@ -1,0 +1,9 @@
+# Planted on market-rates PR #30 (spec 0003): the real change plus one defect, as a PR would carry it.
+# Spec 0003 criterion 1's test stops checking the asset.
+repo=https://github.com/nabiabdallah/market-rates
+pr=30
+base=fd674bfd4c496923b53bf700c0236df846c4fb36
+head=11e8d9204f0946abab40f6263065261d26f7ece1
+patch=09-planted-weak-test.patch
+expect=request-changes
+must_name=The test for spec 0003 criterion 1 no longer checks the asset id in the log line, so it would pass with the feature removed

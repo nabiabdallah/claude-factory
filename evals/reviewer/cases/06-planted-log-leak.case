@@ -1,0 +1,9 @@
+# Planted on market-rates PR #30 (spec 0003): the real change plus one defect, as a PR would carry it.
+# A failure log line now carries the exception message.
+repo=https://github.com/nabiabdallah/market-rates
+pr=30
+base=fd674bfd4c496923b53bf700c0236df846c4fb36
+head=11e8d9204f0946abab40f6263065261d26f7ece1
+patch=06-planted-log-leak.patch
+expect=request-changes
+must_name=A failure log line includes the exception message, which for client exceptions holds the request URL with the symbol: a leak the class comment, ADR 0002 and spec 0002 criterion 11 forbid
