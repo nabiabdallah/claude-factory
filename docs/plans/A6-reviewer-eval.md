@@ -2,8 +2,8 @@
 
 Status: approved by the owner on 2026-12-22, all five recommendations ([ADR 0038](../factory-adr/0038-reviewer-eval.md)).
 Amended the same day: decision 3 is now "by hand only", the default budget is 20, a usage limit stops the eval, and
-the first baseline is one run per case (the reviews run on the owner's Pro subscription). Step 2 is built (cases 1 to
-5, the runner and its test); step 3 is next. This file is deleted when the last step merges.
+the first baseline is one run per case (the reviews run on the owner's Pro subscription). Steps 2 and 3 are built; what
+remains is the owner's first run of `reviewer-eval.yml` (one run per case), which is the baseline. This file is deleted when the last step merges.
 
 ## Goal
 Give the independent reviewer a score, so a change to it (its brief, the review prompt, the CLI or the model) shows
@@ -67,11 +67,12 @@ nothing today would tell us whether the independent reviewer would do better on 
    with the same isolation as `factory-review.yml`: never for a branch from another repository, read-only tools for
    the reviewer, a budget cap per run (`EVAL_MAX_BUDGET_USD`).
 
-5. **The report**: a comment on the pull request with one line per case (passes out of 3) and two numbers:
+5. **The report**: in the job summary, an artifact with every review and grade, and optionally a comment on a pull
+   request, with one line per case and two numbers:
    - **catch rate**: bad cases where the review asked for changes and named the defect
    - **false-alarm rate**: good cases where it asked for changes anyway
 
-   The same numbers go into a results file, so a later run can show the change since the last one.
+   (Built as an artifact rather than a results file in the repo: artifacts last 90 days, the PR comment for good.)
 
 6. **An ADR** ([0038](../factory-adr/0038-reviewer-eval.md)): the eval, where its cases come from, how they're graded, and that new real incidents become cases.
 
@@ -106,4 +107,5 @@ other Claude use, not dollars. The dollar figures the CLI reports are estimates 
 ## Steps
 1. This plan, approved.
 2. Cases 1 to 5 (real history), the runner with its stand-in test, and the ADR: one PR.
-3. Cases 6 to 10 (planted), the grader and the workflow: one PR. The first real run's report goes into it.
+3. Cases 6 to 10 (planted), the grader and the workflow: one PR. The first real run is the owner's, by hand, after
+   the merge.

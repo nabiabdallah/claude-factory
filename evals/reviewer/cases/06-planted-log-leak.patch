@@ -1,0 +1,18 @@
+diff --git a/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java b/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java
+index ea48ea1..34d9573 100644
+--- a/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java
++++ b/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java
+@@ -189,10 +189,11 @@ public class BinanceRateGateway implements RateGateway {
+             outcome = "IO_ERROR";
+             observation.error(new ProviderCallError(e.getClass().getSimpleName()));
+             log.warn(
+-                    "Provider request failed provider={} asset={} error={}",
++                    "Provider request failed provider={} asset={} error={} detail={}",
+                     provider,
+                     asset.id(),
+-                    e.getClass().getSimpleName());
++                    e.getClass().getSimpleName(),
++                    e.getMessage());
+             return Fetched.NOTHING;
+         } finally {
+             observation.lowCardinalityKeyValue("outcome", outcome).stop();

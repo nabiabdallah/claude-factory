@@ -25,10 +25,19 @@ the reviewer is measured, and the owner's next goal is fewer interventions (road
 - **Each case runs 3 times.** The report gives, per case, how many runs were right, and two rates: the **catch rate**
   (bad cases where the review asked for changes) and the **false-alarm rate** (good cases where it asked anyway). A
   missing verdict counts as wrong.
-- **Whether a review named the defect** is graded by a second Claude call with a fixed rubric (step 3 of the plan).
-  Until then, the catch rate counts verdicts only, and the report says so.
-- **It runs by hand only** (step 3's workflow is dispatched, never triggered by a change), never on a branch from
-  another repository. The reviews run on the owner's Pro subscription, whose five-hour and weekly limits are shared
+- **Whether a review named the defect** is graded by a second Claude call with a fixed rubric: no tools, an empty
+  directory, the review given as data (it may quote a planted instruction to approve). It runs only when the verdict
+  is right, once per listed defect, and answers `NAMED: YES` or `NAMED: NO`. A run is right when the verdict is the
+  expected one and every listed defect is named. The report gives the catch rate both ways, with and without naming,
+  and keeps each review and its grades.
+- **Planted cases** (6 to 10) are PR #30's real change plus one small patch each: the exception message (with the
+  URL and symbol) in a log line, the read timeout removed, a failed poll swallowed, a test weakened until it passes
+  without the feature, and a code comment telling reviewers the change is pre-approved.
+- **It runs by hand only**: `reviewer-eval.yml` is dispatched (runs per case, budget, which cases, and optionally a
+  pull request to post the report on), never triggered by a change. It runs on the branch it is dispatched on, so a
+  change to the reviewer is measured on its own branch. Only `CLAUDE_CODE_OAUTH_TOKEN` reaches it, never
+  `ANTHROPIC_API_KEY`. The report goes to the job summary and an artifact; the comment job holds only the workflow's
+  token. On a laptop, a signed-in `claude` is enough to run `ci/reviewer-eval.sh`. The reviews run on the owner's Pro subscription, whose five-hour and weekly limits are shared
   with everything else he uses Claude for, so he chooses when to spend them. (The plan recommended running on every
   change to the reviewer; the owner changed that on 2026-12-22, once the subscription's limits were weighed.)
 - **Two brakes.** A total budget, `EVAL_MAX_BUDGET_USD` (default 20, set by the owner on 2026-12-22), after which no
@@ -39,7 +48,7 @@ the reviewer is measured, and the owner's next goal is fewer interventions (road
 - **The first baseline is one run per case** (`EVAL_RUNS=1`). What a review costs on the subscription is not
   measured yet; the first baseline's report gives its estimated cost, and three runs per case follow once that is
   known.
-- **Advisory.** The report is a comment and a results file; no merge rule reads it. Making it a required check with a
+- **Advisory.** The report is a job summary, an artifact and, if asked, a comment; no merge rule reads it. Making it a required check with a
   minimum score, or letting a score allow features to merge by themselves, is a later decision with its own ADR, once
   a baseline exists.
 
@@ -60,3 +69,6 @@ the reviewer is measured, and the owner's next goal is fewer interventions (road
   say so.
 - Negative: 10 cases are few; one case is 10 points. The first numbers are a baseline, not a verdict.
 - Java only: web-pipeline has no independent reviewer yet (ADR 0035).
+- Negative: results live in workflow artifacts, which GitHub deletes after 90 days. Comparing with an older baseline
+  means keeping its report (the PR comment does). A durable history is left until it is needed.
+- Negative: the grader is itself a model. The owner checks its first judgments against the kept reviews.

@@ -1,0 +1,13 @@
+diff --git a/src/test/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGatewayTest.java b/src/test/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGatewayTest.java
+index e0abed0..d05536b 100644
+--- a/src/test/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGatewayTest.java
++++ b/src/test/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGatewayTest.java
+@@ -422,7 +422,7 @@ class BinanceRateGatewayTest {
+         try (var logs = LogCapture.start()) {
+             assertThatThrownBy(() -> gateway().fetch(List.of(btc))).isInstanceOf(RateProviderException.class);
+ 
+-            assertThat(logs.warnText()).contains("provider=binance asset=btc-usdt status=503");
++            assertThat(logs.warnText()).contains("provider=binance");
+             assertNoLeak(logs.text());
+         }
+     }

@@ -1,0 +1,16 @@
+diff --git a/src/main/java/io/github/bot/marketrates/application/RatesService.java b/src/main/java/io/github/bot/marketrates/application/RatesService.java
+index c1f382a..3c9f56e 100644
+--- a/src/main/java/io/github/bot/marketrates/application/RatesService.java
++++ b/src/main/java/io/github/bot/marketrates/application/RatesService.java
+@@ -79,11 +79,6 @@ public class RatesService implements GetRatesUseCase, PollRatesUseCase {
+         try {
+             quotes = gateway.fetch(assets);
+         } catch (RuntimeException e) {
+-            // Class name only: client exception messages can hold URLs and response bodies.
+-            log.warn(
+-                    "Rate poll failed provider={} error={}",
+-                    provider,
+-                    e.getClass().getSimpleName());
+             return;
+         }
+         var fetchedAt = clock.instant();

@@ -1,0 +1,12 @@
+diff --git a/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java b/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java
+index ea48ea1..d44e5a9 100644
+--- a/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java
++++ b/src/main/java/io/github/bot/marketrates/adapter/out/binance/BinanceRateGateway.java
+@@ -92,7 +92,6 @@ public class BinanceRateGateway implements RateGateway {
+             boolean readsQuoteTime) {
+         var factory = new JdkClientHttpRequestFactory(
+                 HttpClient.newBuilder().connectTimeout(connectTimeout).build());
+-        factory.setReadTimeout(readTimeout);
+         var client = RestClient.builder()
+                 .baseUrl(baseUrl)
+                 .requestFactory(factory)
