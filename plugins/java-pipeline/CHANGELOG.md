@@ -5,6 +5,14 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.7] - 2026-12-22
+
+- Changed: both templates build on factory-parent 2.2.2 (Spring Boot 4.2.1), whose Tomcat fixes CVE-2026-118028.
+  New projects start on it.
+
+**Upgrading:** nothing to copy. Existing services get factory-parent 2.2.2 through their Dependabot PR; set `ref`
+to `java-pipeline-v0.23.7` to pin this release.
+
 ## [0.23.6] - 2026-12-11
 
 - Fixed: CI signs the image and attests its SBOM up to five times over about 8 minutes. Sigstore's public log fails
