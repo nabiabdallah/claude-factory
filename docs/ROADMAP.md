@@ -19,9 +19,11 @@ changes only when an application hits a gap or a defect blocks one.
    real defects 0 of 2 (cases 01, 02), one false alarm (case 05, a parent bump rejected with "MUST FIX: none").
    java-pipeline 0.23.8 ties the verdict to MUST FIX. Measured 2026-12-23, three runs per case: false alarms 22% (2 of
    9) on `main`, 0% (0 of 9) with the change; catch rate 71% (15 of 21) both, planted 15 of 15 both. Cases 01 and 02
-   are missed in all 12 runs: a systematic gap, not luck. java-pipeline 0.23.9 (in review): the reviewer walks the spec's
-   criteria one by one, on behaviour, and checks what the framework records by itself; measured on `main` and on its
-   branch before merging.
+   are missed in all 12 runs: a systematic gap, not luck. java-pipeline 0.23.9: the reviewer walks the spec's criteria one by
+   one, on behaviour (an untested criterion is a MUST FIX), and checks what the framework records by itself. Measured
+   2026-12-23: catch rate 71% to 76% (verdict only 81%), case 02 from 0 to 1 of 3, false alarms still 0%, planted 15
+   of 15. Case 01 (a fourth asset failing startup, the URL in spans) is still missed in every run: next, if it's worth
+   it, is a reviewer that can run the code rather than only read it.
 2. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
