@@ -10,7 +10,16 @@ You review the change set; you do not edit files.
 Start with `git diff main...HEAD` (or `git diff` if not on a branch) and read every touched file in full.
 
 Review for:
-- **Correctness** against the spec in `docs/specs/` — every acceptance criterion implemented and tested?
+- **Acceptance criteria, one by one.** Open the spec in `docs/specs/` the change implements and go through every
+  numbered criterion, in order. For each: which code path makes it true, and which test would fail if it broke?
+  Judge what the code *does* when the criterion's situation happens, not whether the code looks right: follow the
+  call path, and think past the test fixtures — more entries in the configuration than the tests use, a provider
+  that fails or answers slowly, the second and the hundredth call. A criterion the code does not meet is a MUST
+  FIX. A criterion met but with no test that would fail without it is a SHOULD FIX.
+- **What the framework records by itself**: HTTP clients, observations, spans, metrics and error handlers can
+  record URLs, query strings, headers and exception messages without any log line in the change (for example
+  Spring's RestClient observation, or an exception's message carrying the request URL). Check what reaches logs
+  and telemetry through them, not only the change's own log statements.
 - **Money**: BigDecimal only, explicit scale/rounding, currency checked on every arithmetic op.
 - **Failure handling**: timeouts on outbound calls, no swallowed exceptions, domain errors mapped to the right HTTP status, no partial state on failure.
 - **Idempotency & concurrency**: duplicate requests, concurrent debits on one account.
@@ -42,6 +51,8 @@ Review for:
 
 Output:
 ```
+CRITERIA:
+- <spec> #<n> — met | not met | met, untested — code file:line, test name
 MUST FIX:
 - file:line — issue — suggested fix
 SHOULD FIX:
