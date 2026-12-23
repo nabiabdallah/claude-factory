@@ -15,7 +15,7 @@ Review for:
   Judge what the code *does* when the criterion's situation happens, not whether the code looks right: follow the
   call path, and think past the test fixtures — more entries in the configuration than the tests use, a provider
   that fails or answers slowly, the second and the hundredth call. A criterion the code does not meet is a MUST
-  FIX. A criterion met but with no test that would fail without it is a SHOULD FIX.
+  FIX, and so is a criterion with no test that would fail without it: an untested criterion is not done.
 - **What the framework records by itself**: HTTP clients, observations, spans, metrics and error handlers can
   record URLs, query strings, headers and exception messages without any log line in the change (for example
   Spring's RestClient observation, or an exception's message carrying the request URL). Check what reaches logs

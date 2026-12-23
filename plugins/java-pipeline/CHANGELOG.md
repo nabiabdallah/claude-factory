@@ -9,7 +9,8 @@ Decisions are in `docs/factory-adr/`.
 
 - Changed: the code-reviewer goes through the spec's acceptance criteria one by one, judging what the code does in
   each criterion's situation (past the test fixtures: more configuration entries, a failing or slow provider), and
-  lists each as met, not met, or met but untested. Not met is a MUST FIX; untested is a SHOULD FIX. It also checks
+  lists each as met, not met, or met but untested. Both not met and untested are a MUST FIX (the eval showed that
+  "untested" as a SHOULD FIX let a weakened test through). It also checks
   what HTTP clients, observations and error handlers record by themselves. Found by the reviewer eval (factory ADR
   0038): two real defects from market-rates' history were missed in all 12 runs, a fourth asset failing startup
   and a criterion's missing asset id in failure logs.
