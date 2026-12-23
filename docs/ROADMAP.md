@@ -15,8 +15,12 @@ changes only when an application hits a gap or a defect blocks one.
 ## Next
 1. **Reviewer eval** (A6, first part; [plan](plans/A6-reviewer-eval.md), ADR 0038): built. 10 cases (5 from
    market-rates' history, 5 planted), the rubric grader, `reviewer-eval.yml` (by hand only: it spends the owner's Pro
-   limits). **Waiting on the owner:** the first baseline, Actions → Reviewer eval → Run workflow, one run per case
-   (budget 20).
+   limits). First baseline (2026-12-22, one run per case, about $1.45 estimated): planted defects 5 of 5,
+   real defects 0 of 2 (cases 01, 02), one false alarm (case 05, a parent bump rejected with "MUST FIX: none").
+   java-pipeline 0.23.8 ties the verdict to MUST FIX. Measured 2026-12-23, three runs per case: false alarms 22% (2 of
+   9) on `main`, 0% (0 of 9) with the change; catch rate 71% (15 of 21) both, planted 15 of 15 both. Cases 01 and 02
+   are missed in all 12 runs: a systematic gap, not luck. Next: check each acceptance criterion against what the code
+   does, measured the same way.
 2. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
