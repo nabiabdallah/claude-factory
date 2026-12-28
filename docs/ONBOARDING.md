@@ -142,6 +142,12 @@ review (advisory)", with a verdict). `risk-tier.yml` labels the PR `risk:low` or
 high: read the review and merge it yourself. A low one (docs, tests, a Dependabot minor bump) merges by itself on
 APPROVE with green checks. To retry a review: `gh workflow run factory-review.yml -f pr=<n>`.
 
+**Diagnoses** ([ADR 0039](factory-adr/0039-diagnose-what-goes-red.md)): when Flux reports a rollout as failed, or CI
+fails on main, `factory-diagnose.yml` posts a read-only diagnosis on the "Deploy failed" issue or on a "CI red on
+main" issue. It gives the cause, a confidence and the next step. A code defect also gets a "Draft spec" issue
+(`factory:draft`): add `factory:spec` to build the fix, or close it to drop it. To replay a past failure:
+`gh workflow run factory-diagnose.yml -f kind=ci -f run_id=<id> -f issue=<n>`.
+
 ## 8. Deploy
 
 Once per cluster ([ADR 0012](factory-adr/0012-deploy-safety.md), [ADR 0014](factory-adr/0014-observability-prometheus-otel.md)):

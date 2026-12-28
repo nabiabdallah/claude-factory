@@ -5,16 +5,28 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
-## [0.23.10] - 2026-12-28
+## [0.24.1] - 2026-12-28
 
 - Security: the independent review redacts secrets from the reviewer's output before writing `review.md`, the only
   thing it posts or uploads. Covered: the credential values it runs with, and anything shaped like an Anthropic key
   or a GitHub token. The reviewer reads files a pull request's author controls, with the Claude credential in its
-  environment, so a prompt injection could have made it repeat that credential in a public comment. Found while
-  building the diagnosis loop (factory PR #97), where the same gap was caught by review; no review is known to have
-  leaked anything.
+  environment, so a prompt injection could have made it repeat that credential in a public comment. The diagnosis
+  (0.24.0) already does the same; no review is known to have leaked anything.
 
-**Upgrading:** copy `.github/scripts/risk-tier.sh` from the template; set `ref` to `java-pipeline-v0.23.10`.
+**Upgrading:** copy `.github/scripts/risk-tier.sh` from the template; set `ref` to `java-pipeline-v0.24.1`.
+
+## [0.24.0] - 2026-12-28
+
+- Added: `factory-diagnose.yml` and `.github/scripts/diagnose.sh` (factory ADR 0039). When Flux reports a rollout as
+  failed, or CI fails on main, a read-only Claude diagnosis is posted on the "Deploy failed" issue, or on a "CI red
+  on main" issue. It gives what failed, the likely cause, a confidence and the next step, classed as code, config,
+  transient, infrastructure or unknown. A code defect also gets a "Draft spec" issue labelled `factory:draft`, which
+  starts nothing until you add `factory:spec`. Each failure is diagnosed once, at most 3 a day
+  (`FACTORY_DIAGNOSE_MAX_PER_DAY`), never while `FACTORY_PAUSED` is true; a diagnosis has a $3 budget
+  (`FACTORY_DIAGNOSE_BUDGET_USD`). Pull requests are not diagnosed. A past failure can be replayed by hand.
+
+**Upgrading:** copy `.github/workflows/factory-diagnose.yml` and `.github/scripts/diagnose.sh` from the template; set
+`ref` to `java-pipeline-v0.24.0`. It uses the `CLAUDE_CODE_OAUTH_TOKEN` secret the review already has.
 
 ## [0.23.9] - 2026-12-23
 
