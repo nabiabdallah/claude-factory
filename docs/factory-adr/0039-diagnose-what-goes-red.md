@@ -51,7 +51,14 @@ is off when the laptop is. So this is phase 1: the signals GitHub already has.
   check, so the cap can be exceeded by the number of failures that arrive together.
 - **The marker first.** The diagnosis comment, with its marker, is posted before any draft-spec issue. If anything
   after it fails, the failure still counts as diagnosed, and no replay opens a second draft.
-  (These three points came from the independent review of market-rates PR #33.)
+- **Every attempt leaves a marker.** When the agent job fails or the usage limit is reached, `publish` still runs and
+  posts "Not diagnosed: …" with the marker. A diagnosis that keeps failing can't keep spending, because it counts as
+  tried and toward the cap. A replay by hand (`workflow_dispatch`) runs even when the failure was tried before; it
+  still counts toward the cap.
+- **Only the factory's markers count.** The lookup reads comments by `github-actions[bot]` only, since anyone who can
+  comment can type a marker. HTML comments in the model's text are defused before posting, so a log or a diagnosis
+  can't carry a forged marker or hidden text.
+  (These points came from the independent reviews of market-rates PR #33.)
 - **Replays by hand:** `workflow_dispatch` takes a past failure (a status and commit, or a run id) and an issue to
   post on.
 - **Advisory:** it changes no code, closes nothing, merges nothing. Nobody is mentioned: an `@` in posted text is
