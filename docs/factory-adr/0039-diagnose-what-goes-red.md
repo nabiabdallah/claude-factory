@@ -86,6 +86,9 @@ is off when the laptop is. So this is phase 1: the signals GitHub already has.
 - Negative: the diagnosis is a model's reading of the evidence; it can be wrong. It says how confident it is, and it
   decides nothing.
 - Java services only, as yet. web-pipeline has no diagnosis workflow.
-- Open: the independent review (`risk-tier.sh review`, ADR 0033) has the same exposure: a reviewer that reads files
-  with the credential in its environment, whose output is posted. It reviews only branches of the repository, not
-  forks, but it should get the same redaction (roadmap).
+- The independent review (`risk-tier.sh review`, ADR 0033) had the same exposure, and gets the same redaction in
+  factory PR #98.
+- Open: the build runners (`factory-run.sh`, `factory-step.sh`) run an agent with every tool, a shell included,
+  with the credential in its environment, on issue text, and publish its commits and report. Redacting text is not
+  enough there, because a shell can write the credential into a committed file. They need a secret scan of the
+  agent's output in the gate job, which holds no Claude credential (roadmap; a plan first).
