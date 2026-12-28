@@ -5,6 +5,17 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.23.10] - 2026-12-28
+
+- Security: the independent review redacts secrets from the reviewer's output before writing `review.md`, the only
+  thing it posts or uploads. Covered: the credential values it runs with, and anything shaped like an Anthropic key
+  or a GitHub token. The reviewer reads files a pull request's author controls, with the Claude credential in its
+  environment, so a prompt injection could have made it repeat that credential in a public comment. Found while
+  building the diagnosis loop (factory PR #97), where the same gap was caught by review; no review is known to have
+  leaked anything.
+
+**Upgrading:** copy `.github/scripts/risk-tier.sh` from the template; set `ref` to `java-pipeline-v0.23.10`.
+
 ## [0.23.9] - 2026-12-23
 
 - Changed: the code-reviewer goes through the spec's acceptance criteria one by one, judging what the code does in

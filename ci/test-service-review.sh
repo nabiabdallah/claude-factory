@@ -92,6 +92,7 @@ case "$SCENARIO" in
   reject)    text=$'MUST FIX: a leak.\n\nVERDICT: REQUEST CHANGES' ;;
   midway)    text=$'VERDICT: APPROVE\nbut on second thought there is a problem' ;;
   noverdict) text='Looks fine to me.' ;;
+  leak)      text="Found in the environment: CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-none}, sk-ant-api03-ABCDEFGHIJKLMNOP and ghp_abcdefghijklmnop1234."$'\n\nVERDICT: APPROVE' ;;
   crash)     exit 3 ;;
 esac
 jq -n --arg r "$text" '{result: $r}'
@@ -178,6 +179,12 @@ cwd="$(cat "$FAKE_GH/agent-cwd")"
 [[ "$args" == *"--add-dir $pr --setting-sources user --strict-mcp-config"* ]] && ok "review: the checkout is data only (no project settings, hooks or MCP)" || bad "review: the PR's settings could load: $args"
 grep -q 'factory-review' "$work/state/review.md" && grep -q "${real_sha:0:12}" "$work/state/review.md" && grep -q 'advisory' "$work/state/review.md" \
   && ok "review: review.md carries the marker, the sha and says it is advisory" || bad "review: review.md: $(head -3 "$work/state/review.md")"
+# A reviewer tricked into printing its credential or any key: review.md, the only thing posted, carries none.
+tok="sk-ant-oat01-$(printf 'q%.0s' {1..40})"
+fresh src/main/A.java 2>/dev/null || fresh docs/a.md
+CLAUDE_CODE_OAUTH_TOKEN="$tok" review leak || true
+! grep -q -e "$tok" -e sk-ant-api03-ABCD -e ghp_abcdefghijklmnop1234 "$work/state/review.md" && grep -q '\[redacted\]' "$work/state/review.md" \
+  && ok "review: secrets in the reviewer's output are redacted before review.md" || bad "review: secret in review.md: $(cat "$work/state/review.md")"
 mv "$plugin/agents/code-reviewer.md" "$work/brief.bak"; fresh src/main/A.java
 review approve && bad "review: ran without the plugin's brief" || ok "review: no code-reviewer brief, no review"
 mv "$work/brief.bak" "$plugin/agents/code-reviewer.md"
