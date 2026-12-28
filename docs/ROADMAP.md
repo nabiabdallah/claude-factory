@@ -24,19 +24,27 @@ changes only when an application hits a gap or a defect blocks one.
    2026-12-23: catch rate 71% to 76% (verdict only 81%), case 02 from 0 to 1 of 3, false alarms still 0%, planted 15
    of 15. Case 01 (a fourth asset failing startup, the URL in spans) is still missed in every run: next, if it's worth
    it, is a reviewer that can run the code rather than only read it.
-2. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
+2. **Closing the loop, phase 1** (ADR 0039, java-pipeline 0.24.0, 2026-12-28): a read-only diagnosis of every red
+   rollout and every red CI run on main, posted on the issue; a code defect gets a draft spec that starts nothing
+   until the owner adds `factory:spec`. Waiting on the owner: merge, then market-rates adopts it, then a replay of
+   issue #22 and of CI run 43760856473 by hand. Phase 2 (metrics with a baseline) needs an always-on host or a way
+   to get metrics out of the cluster: a plan file first. The independent review gets the same secret redaction
+   in #98 (java-pipeline 0.23.10). **Open, needs a plan:** the build runners (`factory-run.sh`, `factory-step.sh`)
+   run an agent with every tool and the Claude credential, on issue text, and publish its commits and report. They
+   need a secret scan of the agent's output in the gate job (ADR 0039, Consequences).
+3. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
    Nothing decided yet; the cluster and guardrail items need plan files.
-3. **Signing during long Sigstore outages:** CI retries the signing over about 8 minutes (java-pipeline 0.23.6,
+4. **Signing during long Sigstore outages:** CI retries the signing over about 8 minutes (java-pipeline 0.23.6,
    web-pipeline 0.3.2), but Rekor failed for hours on 2026-12-11; images were signed by rerunning the jobs later.
    Options (ADR 0009, owner's decision): sign later from a scheduled job, or sign with our own key.
-4. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
+5. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
    (factory #82 added a rule for that key only).
-5. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
+6. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
    focus ring on the h1, one weak abort test. Open as an issue when wanted.
-6. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
-7. **Dependabot's Maven Wrapper step can't see GitHub Packages:** on market-rates' factory-parent 2.2.2 bump (PR #28)
+7. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
+8. **Dependabot's Maven Wrapper step can't see GitHub Packages:** on market-rates' factory-parent 2.2.2 bump (PR #28)
    Dependabot reported a configuration error: its wrapper run looks for factory-parent on Maven Central only. The
    bump PR itself was correct. Expect the same error on every factory-parent bump until this is looked at.
 
