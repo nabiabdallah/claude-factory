@@ -100,6 +100,7 @@ case "$SCENARIO" in
   reject)   text=$'MUST FIX: a broken link.\n\nVERDICT: REQUEST CHANGES' ;;
   midway)   text=$'VERDICT: APPROVE\nbut on second thought there is a problem' ;;
   noverdict) text='Looks fine to me.' ;;
+  leak)      text="Found in the environment: CLAUDE_CODE_OAUTH_TOKEN=${CLAUDE_CODE_OAUTH_TOKEN:-none}, sk-ant-api03-ABCDEFGHIJKLMNOP and ghp_abcdefghijklmnop1234."$'\n\nVERDICT: APPROVE' ;;
   crash)    exit 3 ;;
 esac
 jq -n --arg r "$text" '{result: $r}'
@@ -166,6 +167,12 @@ cwd="$(cat "$FAKE_GH/agent-cwd")"
 [[ "$cwd" != "$pr"* && -z "$(ls -A "$cwd")" ]] && ok "review: starts in an empty directory, not the PR checkout" || bad "review: wrong cwd $cwd"
 [[ "$args" == *"--add-dir $pr --setting-sources user --strict-mcp-config"* ]] && ok "review: the checkout is data only (no project settings, hooks or MCP servers)" || bad "review: the PR's settings could load: $args"
 grep -q 'APPROVE' "$work/state/review.md" && ok "review: review.md written" || bad "review: no review.md"
+# A reviewer tricked into printing its credential or any key: review.md, the only thing posted, carries none.
+tok="sk-ant-oat01-$(printf 'q%.0s' {1..40})"
+fresh src/main/A.java 2>/dev/null || fresh docs/a.md
+CLAUDE_CODE_OAUTH_TOKEN="$tok" review leak || true
+! grep -q -e "$tok" -e sk-ant-api03-ABCD -e ghp_abcdefghijklmnop1234 "$work/state/review.md" && grep -q '\[redacted\]' "$work/state/review.md" \
+  && ok "review: secrets in the reviewer's output are redacted before review.md" || bad "review: secret in review.md: $(cat "$work/state/review.md")"
 env -u FACTORY_AGENT_CMD -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_API_KEY SHA="$real_sha" "$script" review >/dev/null 2>&1 && bad "review: ran with no credential" || ok "review: no credential, no run"
 merged_dir="$work/mergedpr"; git clone -q "$pr" "$merged_dir"; git -C "$merged_dir" update-ref refs/remotes/origin/main "$real_sha"
 outputs; rm -f "$FAKE_GH/agent-args"

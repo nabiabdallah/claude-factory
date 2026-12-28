@@ -5,6 +5,16 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.24.1] - 2026-12-28
+
+- Security: the independent review redacts secrets from the reviewer's output before writing `review.md`, the only
+  thing it posts or uploads. Covered: the credential values it runs with, and anything shaped like an Anthropic key
+  or a GitHub token. The reviewer reads files a pull request's author controls, with the Claude credential in its
+  environment, so a prompt injection could have made it repeat that credential in a public comment. The diagnosis
+  (0.24.0) already does the same; no review is known to have leaked anything.
+
+**Upgrading:** copy `.github/scripts/risk-tier.sh` from the template; set `ref` to `java-pipeline-v0.24.1`.
+
 ## [0.24.0] - 2026-12-28
 
 - Added: `factory-diagnose.yml` and `.github/scripts/diagnose.sh` (factory ADR 0039). When Flux reports a rollout as
