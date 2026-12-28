@@ -248,7 +248,27 @@ reset; { cat "$fx/log-3.txt"; for i in $(seq 1 600); do echo "2026-11-15T20:58:3
 cp "$fx/log-3.txt" "$fx/log-3.short"; cp "$fx/log-3.long" "$fx/log-3.txt"
 step collect KIND=ci RUN_ID=43760856473 && sed -n '/Error lines:/,/the last lines:/p' "$work/state/evidence/evidence.md" | grep -q 'OCI image index is not yet supported' \
   && ok "the error lines are kept when cleanup fills the end of the log" || bad "error lines: $(grep -A4 'Error lines' "$work/state/evidence/evidence.md")"
+# A log with no error line at all (a timeout, a cancel): the evidence still gets its tail, collect doesn't abort.
+reset; printf '%s\n' "2026-11-15T20:58:29.0Z Waiting for the runner" "2026-11-15T21:58:29.0Z The job was cancelled" > "$fx/log-3.txt"
+step collect KIND=ci RUN_ID=43760856473 && go && grep -q 'The job was cancelled' "$work/state/evidence/evidence.md" \
+  && ! grep -q 'Error lines:' "$work/state/evidence/evidence.md" \
+  && ok "a log with no error line: the tail is kept, no empty heading, collect goes on" || bad "no-match log: $(cat "$work/last")"
+# More than 40 error lines: 40 are kept, and stopping early breaks nothing.
+reset; for i in $(seq 1 500); do echo "2026-11-15T20:58:29.0Z [ERROR] line $i"; done > "$fx/log-3.txt"
+step collect KIND=ci RUN_ID=43760856473 && go && [[ "$(sed -n '/Error lines:/,/the last lines:/p' "$work/state/evidence/evidence.md" | grep -c '\[ERROR\]')" -eq 40 ]] \
+  && ok "500 error lines: 40 kept, collect goes on" || bad "many errors: $(cat "$work/last")"
 cp "$fx/log-3.short" "$fx/log-3.txt"
+# A signed storage URL in curl's error never reaches the evidence with its signature.
+cat > "$work/bin/curl-signed" <<'SH'
+#!/usr/bin/env bash
+if [[ "$*" == *'%{redirect_url}'* ]]; then printf 'https://storage.example/logs/3?sv=2025&se=2026-12-28&sig=SECRETSIGNATURE'; exit 0; fi
+echo "curl: (22) The requested URL returned error: 403 for https://storage.example/logs/3?sv=2025&sig=SECRETSIGNATURE" >&2; exit 22
+SH
+chmod +x "$work/bin/curl-signed"; cp "$work/bin/curl" "$work/bin/curl-fake"; cp "$work/bin/curl-signed" "$work/bin/curl"
+reset; step collect KIND=ci RUN_ID=43760856473 FAKE_LOGS_FAIL=1
+grep -q '(no log:' "$work/state/evidence/evidence.md" && ! grep -q 'SECRETSIGNATURE' "$work/state/evidence/evidence.md" \
+  && ok "a signed URL in curl's error loses its query string" || bad "signed URL: $(grep 'no log' "$work/state/evidence/evidence.md")"
+cp "$work/bin/curl-fake" "$work/bin/curl"
 
 # --- 3. a code defect: a draft-spec issue that starts nothing; mentions are neutralised --------------------------------
 reset
