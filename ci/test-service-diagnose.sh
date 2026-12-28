@@ -78,11 +78,13 @@ if (( posting )); then
   case "$url" in
     */labels) exit 0 ;;
     */issues)
+      [[ -z "${FAKE_FAIL_ISSUE:-}" ]] || { echo "fake gh: refused" >&2; exit 1; }
       n=$(( $(cat "$FAKE_POSTED/next") + 1 )); echo "$n" > "$FAKE_POSTED/next"
       printf '%s\n' "$title" > "$FAKE_POSTED/issue-$n.title"; printf '%s\n' "$labels" > "$FAKE_POSTED/issue-$n.labels"
       cp "$body" "$FAKE_POSTED/issue-$n.md"; echo "$n" ;;
     */issues/*/comments)
-      n="$(sed -E 's#.*/issues/([0-9]+)/comments#\1#' <<<"$url")"; cp "$body" "$FAKE_POSTED/comment-on-$n.md"
+      n="$(sed -E 's#.*/issues/([0-9]+)/comments#\1#' <<<"$url")"; cat "$body" >> "$FAKE_POSTED/comment-on-$n.md"
+      echo x >> "$FAKE_POSTED/comments-on-$n.count"
       echo "https://github.com/o/r/issues/$n#c" ;;
     *) echo "fake gh: unexpected post to $url" >&2; exit 2 ;;
   esac
@@ -95,6 +97,8 @@ case "$url" in
   */actions/runs/*) serve "$FAKE_FX/run-${url##*/}.json" ;;
   */actions/jobs/*/logs) cat "$FAKE_FX/log-$(sed -E 's#.*/jobs/([0-9]+)/logs#\1#' <<<"$url").txt" ;;
   */actions/workflows/*/runs*) serve "$FAKE_FX/wfruns-$(sed -E 's#.*/workflows/([0-9]+)/runs.*#\1#' <<<"$url").json" ;;
+  */compare/*...main) c="$(sed -E 's#.*/compare/([0-9a-f]+)\.\.\.main#\1#' <<<"$url")"
+    if [[ -f "$FAKE_FX/onmain-$c.json" ]]; then serve "$FAKE_FX/onmain-$c.json"; else echo '{"status":"ahead"}' > "$FAKE_FX/.ahead"; serve "$FAKE_FX/.ahead"; fi ;;
   */compare/*) serve "$FAKE_FX/compare.json" ;;
   */issues/comments*) serve "$FAKE_FX/comments.json" ;;
   */issues\?*) l="$(sed -E 's#.*labels=([^&]+).*#\1#' <<<"$url")"; serve "$FAKE_FX/issues-$l.json" ;;
@@ -221,7 +225,8 @@ if step publish; then
     && ok "code: a draft-spec issue labelled factory:draft, never factory:spec" || bad "draft issue: $(cat "$work/posted"/issue-100.* 2>/dev/null)"
   grep -q 'add the `factory:spec` label' "$work/posted/issue-100.md" && grep -q 'reviewer-eval case' "$work/posted/issue-100.md" \
     && ok "code: it says how to start it, and to add an eval case after the fix" || bad "draft issue body"
-  grep -q '\*\*Draft spec:\*\* #100' "$work/posted/comment-on-22.md" && ok "code: the comment links the draft" || bad "comment link"
+  grep -q '\*\*Draft spec:\*\* #100' "$work/posted/comment-on-22.md" && [[ "$(wc -l < "$work/posted/comments-on-22.count")" -eq 2 ]] \
+    && ok "code: the diagnosis comment first, then one linking the draft" || bad "comment link"
   grep -q '＠nabiabdallah' "$work/posted/comment-on-22.md" && ! grep -q '@nabiabdallah' "$work/posted/comment-on-22.md" \
     && ok "nobody is mentioned by a posted diagnosis" || bad "mention not neutralised"
 else
@@ -252,6 +257,32 @@ reset; step collect KIND=ci RUN_ID=43760856473 FACTORY_DIAGNOSE_MAX_PER_DAY=5 &&
 echo '[]' > "$fx/comments.json"
 reset; step collect KIND=ci RUN_ID=43760856473 FACTORY_PAUSED=true && ! go && ! grep -q 'actions/runs' "$work/gh.log" \
   && ok "FACTORY_PAUSED: nothing is read, nothing diagnosed" || bad "paused: $(cat "$work/last")"
+
+# --- 4b. the marker is posted before the draft spec: a failure after it leaves the failure diagnosed ---------------
+reset
+STANDIN_RESULT=$'A defect.\nCLASS: code\n<<<SPEC\n# Fix it\n1. Given x, when y, then z.\nSPEC>>>'
+step collect KIND=deploy CONTEXT=flux/market-rates-staging SHA=$SHA22 ISSUE=22 && step agent; HANDOFF="$work/state/out"
+if step publish FAKE_FAIL_ISSUE=1; then bad "draft issue refused: publish succeeded"
+else grep -q "<!-- factory-diagnosis key=" "$work/posted/comment-on-22.md" 2>/dev/null \
+  && ok "the draft spec can't be opened: the diagnosis with its marker is already posted" || bad "marker not posted first: $(ls "$work/posted")"; fi
+
+# --- 4c. only commits on main ------------------------------------------------------------------------------------------
+echo '{"status":"diverged"}' > "$fx/onmain-$SHA22.json"
+reset
+if step collect KIND=deploy CONTEXT=flux/market-rates-staging SHA=$SHA22; then bad "a commit not on main: accepted"
+else grep -q "is not on main (diverged)" "$work/last" && ok "a status on a commit not on main is not diagnosed" || bad "not on main: $(cat "$work/last")"; fi
+rm -f "$fx/onmain-$SHA22.json"
+# source: a worktree of a commit on origin/main; anything else refused
+g="$work/gitrepo"; git init --quiet -b main "$g"
+gi() { git -C "$g" -c user.name=t -c user.email=t@invalid "$@"; }
+echo a > "$g/a"; gi add a; gi commit --quiet -m one; onmain="$(gi rev-parse HEAD)"; gi update-ref refs/remotes/origin/main "$onmain"
+gi checkout --quiet -b side; echo b > "$g/b"; gi add b; gi commit --quiet -m two; offmain="$(gi rev-parse HEAD)"; gi checkout --quiet main
+if (cd "$g" && SHA=$onmain SRC_DIR="$work/srcwt" FACTORY_STATE="$work/state" "$script" source > "$work/last" 2>&1) \
+  && [[ "$(git -C "$work/srcwt" rev-parse HEAD)" == "$onmain" ]]; then ok "source: a commit on main becomes a worktree"
+else bad "source on main: $(cat "$work/last")"; fi
+if (cd "$g" && SHA=$offmain SRC_DIR="$work/srcwt2" FACTORY_STATE="$work/state" "$script" source > "$work/last" 2>&1); then
+  bad "source: a commit off main was checked out"
+else grep -q "is not on main" "$work/last" && ok "source: a commit off main is refused" || bad "source off main: $(cat "$work/last")"; fi
 
 # --- 5. refusals ------------------------------------------------------------------------------------------------------
 refuse() { # refuse <what> <words> <VAR=value...>

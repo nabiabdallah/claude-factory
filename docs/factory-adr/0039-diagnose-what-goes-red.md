@@ -37,8 +37,21 @@ is off when the laptop is. So this is phase 1: the signals GitHub already has.
 - **A code defect becomes a draft spec, never a build.** When the diagnosis can state the fix as behaviour, it opens an
   issue "Draft spec: …" labelled `factory:draft`. Nothing listens to that label. Adding `factory:spec` is the owner's
   triage ("fix now"); closing it is "dismiss". The issue says to add the defect as a reviewer-eval case after the fix.
-- **Brakes:** each failure is diagnosed once (a marker in the comment), at most `FACTORY_DIAGNOSE_MAX_PER_DAY` a day
-  (default 3), never while `FACTORY_PAUSED` is true. A subscription usage limit means no diagnosis, said in the run.
+- **Only commits on the default branch.** A status can be set on any commit, so `collect` checks the commit is on
+  main (the compare API) and refuses it otherwise. The agent job checks out only the default branch, with its history,
+  and takes the commit from it (`diagnose.sh source`, which checks again). No checkout of an event's ref.
+- **Brakes:**
+  - Each failure is diagnosed once: a marker in the comment.
+  - At most `FACTORY_DIAGNOSE_MAX_PER_DAY` a day (default 3).
+  - Never while `FACTORY_PAUSED` is true.
+  - A subscription usage limit means no diagnosis, said in the run.
+- **One concurrency group per failure.** A second report or a replay of the same failure waits for the first and then
+  finds it diagnosed. Every other event (a green status, a passing run) gets its own group, because a group keeps only
+  one pending run and must never push a diagnosis out. Different failures arriving at once can each pass the cap
+  check, so the cap can be exceeded by the number of failures that arrive together.
+- **The marker first.** The diagnosis comment, with its marker, is posted before any draft-spec issue. If anything
+  after it fails, the failure still counts as diagnosed, and no replay opens a second draft.
+  (These three points came from the independent review of market-rates PR #33.)
 - **Replays by hand:** `workflow_dispatch` takes a past failure (a status and commit, or a run id) and an issue to
   post on.
 - **Advisory:** it changes no code, closes nothing, merges nothing. Nobody is mentioned: an `@` in posted text is
