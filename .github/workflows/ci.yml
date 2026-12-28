@@ -114,6 +114,13 @@ jobs:
           ci/test-service-review.sh plugins/java-pipeline/templates/skeleton
           ci/test-service-review.sh plugins/java-pipeline/templates/payments-example
 
+      # Diagnoses of what went red on main (factory ADR 0039), in both templates: the evidence (issue #22 and a red
+      # CI run, replayed), read-only tools, once per failure, the daily cap, the draft spec that starts nothing.
+      - name: Service diagnoses, both templates (fake gh, stand-in diagnosis)
+        run: |
+          ci/test-service-diagnose.sh plugins/java-pipeline/templates/skeleton
+          ci/test-service-diagnose.sh plugins/java-pipeline/templates/payments-example
+
       # Promotions and rollout reports (factory ADR 0034), in both templates: which commit is promoted, what is
       # refused, the pull request, the "Deploy failed" issue; fake gh and docker.
       - name: Promotions and rollout reports, every template (fake gh, fake docker)
@@ -277,6 +284,10 @@ jobs:
       # Unattended feature run (factory ADR 0018) on a generated project; the templates' own are in `scripts`.
       - name: Test factory-run.sh (issue → pipeline → PR) on a generated project
         run: ci/test-factory-run.sh "$RUNNER_TEMP/projects/ci-skeleton"
+
+      # Diagnoses (factory ADR 0039) on a generated project; the templates' own are in `scripts`.
+      - name: Test diagnose.sh on a generated project
+        run: ci/test-service-diagnose.sh "$RUNNER_TEMP/projects/ci-skeleton"
 
   resource-server:
     needs: changes
