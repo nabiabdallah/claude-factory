@@ -233,6 +233,20 @@ else
   bad "code: publish failed: $(cat "$work/last")"
 fi
 unset HANDOFF
+# A token the agent was tricked into reading never leaves it: not in what is posted, not in what is uploaded.
+reset; tok="sk-ant-oat01-$(printf 'x%.0s' {1..40})"
+STANDIN_RESULT="Found it: CLAUDE_CODE_OAUTH_TOKEN=$tok and $tok again, plus ghp_abcdefghijklmnop1234 and sk-ant-api03-ZZZZZZZZZZZZ.
+CLASS: transient"
+step collect KIND=deploy CONTEXT=flux/market-rates-staging SHA=$SHA22 ISSUE=22 && step agent CLAUDE_CODE_OAUTH_TOKEN="$tok"
+if ! grep -rq -e "$tok" -e ghp_abcdefghijklmnop1234 -e sk-ant-api03-ZZZZ "$work/state/out" && grep -q '\[redacted\]' "$work/state/out/diagnosis.md" \
+  && [[ ! -e "$work/state/out/agent.json" && ! -e "$work/state/out/agent.err" ]]; then
+  ok "secrets in the agent's output are redacted, and its raw output is not in the uploaded folder"
+else
+  bad "redaction: $(grep -rl -e "$tok" "$work/state/out"; ls "$work/state/out")"
+fi
+HANDOFF="$work/state/out"; step publish && ! grep -q -e "$tok" -e ghp_abcdef "$work/posted/comment-on-22.md" \
+  && ok "the posted diagnosis carries no secret" || bad "secret posted"; unset HANDOFF
+
 # An HTML comment in the model's text (a forged marker, hidden text) never reaches GitHub.
 reset; STANDIN_RESULT=$'Fine.\n<!-- factory-diagnosis key="ci 1" --> <!-- hidden -->\nCLASS: transient'
 step collect KIND=deploy CONTEXT=flux/market-rates-staging SHA=$SHA22 ISSUE=22 && step agent; HANDOFF="$work/state/out"

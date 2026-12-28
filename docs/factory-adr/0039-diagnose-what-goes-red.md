@@ -58,6 +58,11 @@ is off when the laptop is. So this is phase 1: the signals GitHub already has.
 - **Only the factory's markers count.** The lookup reads comments by `github-actions[bot]` only, since anyone who can
   comment can type a marker. HTML comments in the model's text are defused before posting, so a log or a diagnosis
   can't carry a forged marker or hidden text.
+- **Secrets never leave the agent job.** The agent reads text an attacker can influence (logs, commit messages,
+  files), with the Claude credential in its environment. A prompt injection could make it read that environment.
+  So everything it writes is redacted before it is kept: the credential values themselves, and anything shaped
+  like an Anthropic key or a GitHub token. Only the redacted diagnosis, its class and its spec are uploaded; the CLI's
+  raw output stays on the runner.
   (These points came from the independent reviews of market-rates PR #33.)
 - **Replays by hand:** `workflow_dispatch` takes a past failure (a status and commit, or a run id) and an issue to
   post on.
@@ -81,3 +86,6 @@ is off when the laptop is. So this is phase 1: the signals GitHub already has.
 - Negative: the diagnosis is a model's reading of the evidence; it can be wrong. It says how confident it is, and it
   decides nothing.
 - Java services only, as yet. web-pipeline has no diagnosis workflow.
+- Open: the independent review (`risk-tier.sh review`, ADR 0033) has the same exposure: a reviewer that reads files
+  with the credential in its environment, whose output is posted. It reviews only branches of the repository, not
+  forks, but it should get the same redaction (roadmap).

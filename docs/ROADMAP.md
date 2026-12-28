@@ -28,7 +28,9 @@ changes only when an application hits a gap or a defect blocks one.
    rollout and every red CI run on main, posted on the issue; a code defect gets a draft spec that starts nothing
    until the owner adds `factory:spec`. Waiting on the owner: merge, then market-rates adopts it, then a replay of
    issue #22 and of CI run 43760856473 by hand. Phase 2 (metrics with a baseline) needs an always-on host or a way
-   to get metrics out of the cluster: a plan file first.
+   to get metrics out of the cluster: a plan file first. **Follow-up:** give the independent review the same
+   secret redaction as the diagnosis. Its reviewer reads files with the Claude credential in its environment and
+   its output is posted (ADR 0039, Consequences).
 3. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
