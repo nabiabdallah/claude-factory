@@ -37,6 +37,22 @@ com.example.payments
 - Never log full account numbers, amounts with customer identifiers, or tokens.
 - Tests first. Every use case has a unit test with an in-memory adapter; no Spring context in unit tests.
 
+## Domain rules
+The checks this product's domain needs. The agents apply each line as one of their own (claude-factory ADR 0041).
+From the java-pipeline plugin's banking profile (`profiles/banking.md`):
+- Money is `BigDecimal` with a currency (a `Money` value object), never `double`/`float`. Scale and rounding mode
+  are stated, and the currency is checked on every arithmetic operation.
+- Stored amounts read into `Money` never round (`RoundingMode.UNNECESSARY`, so a mismatch is an error). A request
+  amount with more decimals than its currency allows is a 400, not rounded.
+- Anything that moves money takes a client-supplied idempotency key. Concurrent debits on one account are
+  serialised, with the lock order stated in an ADR.
+- Never log, or put in an exception message, a full account number, or a customer identifier together with an
+  amount.
+- Another customer's account answers exactly like an unknown one (404), never with a business error that
+  reveals its state ("insufficient funds", "currency mismatch").
+- Tests cover insufficient funds, currency mismatch, a duplicate idempotency key, an unknown account, and zero and
+  negative amounts, for each operation that moves money.
+
 ## Workflow
 1. Start features with `/java-pipeline:new-feature`. Every feature starts from a spec in `docs/specs/` (copy `_template.md`). No spec → draft one with `/java-pipeline:intake <idea>` and get it approved.
 2. Plan before coding; get the plan reviewed by the `java-pipeline:architect-reviewer` agent.

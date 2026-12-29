@@ -10,14 +10,15 @@ You write tests only. You never write or change production code under `src/main`
 Process:
 1. Read the spec in `docs/specs/` and the approved plan you are given.
 2. For each acceptance criterion, write at least one test. Name tests after the behaviour:
-   `transfer_fails_when_source_has_insufficient_funds`.
+   `order_is_rejected_when_the_quantity_is_zero`.
 3. Unit tests for use cases go next to the service under `src/test/java/.../application/`
    and use in-memory adapters (create one in the test if needed). No Spring context.
 4. Web adapter tests use `@WebMvcTest` with the use-case port mocked.
-5. Cover the unhappy paths a bank cares about: insufficient funds, currency mismatch,
-   duplicate idempotency key, unknown account, zero/negative amounts.
-6. Data that belongs to a customer: for each operation, a test where a second caller tries it on the first
-   caller's data — read, write, and each error path (someone else's account gives the not-found answer, not a
+5. Cover the unhappy paths: invalid and boundary input (zero, negative, too many decimals, too long), unknown
+   ids, a duplicate idempotency key, and every case the **Domain rules** section of `CLAUDE.md` names (the
+   banking profile, for example, lists insufficient funds and currency mismatch).
+6. Data that belongs to a caller: for each operation, a test where a second caller tries it on the first
+   caller's data — read, write, and each error path (someone else's record gives the not-found answer, not a
    business error) — and, for idempotent operations, two callers sending the same key get independent results.
 7. Use AssertJ. No `Thread.sleep`. No test depending on another test's state.
 8. Run `mvnw-sandboxed -q test` and confirm the new tests FAIL for the right reason
