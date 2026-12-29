@@ -16,7 +16,13 @@ Arguments: $ARGUMENTS
    - `skeleton` (default): empty layers, `ErrorHandler`, `ArchitectureTest`, Spring context test, CI.
      Use it unless the user asks for the example.
    - `payments-example`: the skeleton plus a worked payments domain (transfers, `Money`,
-     idempotency). For learning the patterns, not as a base for unrelated apps.
+     idempotency), with the banking profile in its `CLAUDE.md`. For learning the patterns, not as a base for
+     unrelated apps.
+
+   The agents carry no domain's rules: they apply the project's `## Domain rules` in `CLAUDE.md` (ADR 0041).
+   The skeleton's section is empty. When the product's domain is known, suggest the matching profile from
+   `${CLAUDE_PLUGIN_ROOT}/profiles/` (for example `banking.md`) or the product's own rules, and leave the choice
+   to the user.
 3. Run the scaffolding script exactly once:
 
    ```bash

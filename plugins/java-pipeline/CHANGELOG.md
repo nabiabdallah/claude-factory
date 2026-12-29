@@ -5,6 +5,21 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.25.0] - 2026-12-29
+
+- Changed: the agents carry no domain (claude-factory ADR 0041). `architect-reviewer`, `code-reviewer` and
+  `test-writer` keep the stack's checks and apply the project's `## Domain rules` in `CLAUDE.md` as their own:
+  BLOCKING in a plan, a MUST FIX in a change, a case to test. The banking checks they made by themselves (money with a
+  currency, no rounding of stored amounts, concurrent debits, account numbers in logs, insufficient funds) are now
+  the banking profile, `profiles/banking.md`.
+- Added: `profiles/` (the banking profile and a README); a `## Domain rules` section in both templates' `CLAUDE.md`
+  (empty in the skeleton, the banking profile in `payments-example`). The skeleton's logging rule no longer names
+  account numbers.
+
+**Upgrading:** set `ref` to `java-pipeline-v0.25.0`. Add a `## Domain rules` section to `CLAUDE.md`. A project
+that handles money movement or accounts copies `profiles/banking.md`'s list into it; a project whose `## Rules`
+already state what it needs can leave the section at "(none yet)".
+
 ## [0.24.3] - 2026-12-29
 
 - Security: a build run refuses to publish anything shaped like a secret (claude-factory ADR 0040). The gate scans
