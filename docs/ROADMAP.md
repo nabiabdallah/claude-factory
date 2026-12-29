@@ -24,27 +24,28 @@ changes only when an application hits a gap or a defect blocks one.
    2026-12-23: catch rate 71% to 76% (verdict only 81%), case 02 from 0 to 1 of 3, false alarms still 0%, planted 15
    of 15. Case 01 (a fourth asset failing startup, the URL in spans) is still missed in every run: next, if it's worth
    it, is a reviewer that can run the code rather than only read it.
-2. **Closing the loop, phase 1** (ADR 0039, java-pipeline 0.24.0, 2026-12-28): a read-only diagnosis of every red
-   rollout and every red CI run on main, posted on the issue; a code defect gets a draft spec that starts nothing
-   until the owner adds `factory:spec`. Waiting on the owner: merge, then market-rates adopts it, then a replay of
-   issue #22 and of CI run 43760856473 by hand. Phase 2 (metrics with a baseline) needs an always-on host or a way
-   to get metrics out of the cluster: a plan file first. The independent review redacts secrets too (java-pipeline 0.24.1). **Build runners** ([plan](plans/gate-secret-scan.md),
-   ADR 0040, java-pipeline 0.24.3, web-pipeline 0.3.3): the gate of `factory-run.sh` and `factory-step.sh` refuses
-   to publish anything shaped like a secret. Waiting on the owner: merge, then market-rates copies `factory-run.sh`.
-   Phase 2 (the credential out of the agent's shell) needs its own plan.
-3. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
+2. **Closing the loop, phase 1** (ADR 0039, java-pipeline 0.24.0 to 0.24.2): done, in market-rates since
+   2026-12-28. A red rollout or a red CI run on main gets a read-only diagnosis on its issue; a code defect gets a
+   draft spec that starts nothing until the owner adds `factory:spec`. Replays by hand: issue #22 diagnosed
+   "transient" (right); CI run 43760856473 "config, medium confidence", quoting Jib's error. Phase 2 (metrics with
+   a baseline) needs an always-on host or a way to get metrics out of the cluster: a plan file first.
+3. **Secrets in what the factory publishes:** done. The review and the diagnosis redact secrets from their output
+   (java-pipeline 0.24.0, 0.24.1). The build runners' gate (`factory-run.sh`, `factory-step.sh`) refuses to publish
+   anything shaped like a secret (ADR 0040, java-pipeline 0.24.3, web-pipeline 0.3.3; market-rates #37, pinned at
+   0.24.3 by #38). Phase 2, the Claude credential out of the agent's shell, needs its own plan.
+4. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
    Nothing decided yet; the cluster and guardrail items need plan files.
-4. **Signing during long Sigstore outages:** CI retries the signing over about 8 minutes (java-pipeline 0.23.6,
+5. **Signing during long Sigstore outages:** CI retries the signing over about 8 minutes (java-pipeline 0.23.6,
    web-pipeline 0.3.2), but Rekor failed for hours on 2026-12-11; images were signed by rerunning the jobs later.
    Options (ADR 0009, owner's decision): sign later from a scheduled job, or sign with our own key.
-5. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
+6. **Cluster CI doesn't check Helm values against the chart's schema:** Traefik's install failed on a misplaced key
    (factory #82 added a rule for that key only).
-6. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
+7. **market-rates-web follow-ups** deferred by its reviewers (PR #3): tab title per asset, row headers, h1 on 404,
    focus ring on the h1, one weak abort test. Open as an issue when wanted.
-7. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
-8. **Dependabot's Maven Wrapper step can't see GitHub Packages:** on market-rates' factory-parent 2.2.2 bump (PR #28)
+8. **A5-light** before the first non-finance domain: the banking checks move into a project profile.
+9. **Dependabot's Maven Wrapper step can't see GitHub Packages:** on market-rates' factory-parent 2.2.2 bump (PR #28)
    Dependabot reported a configuration error: its wrapper run looks for factory-parent on Maven Central only. The
    bump PR itself was correct. Expect the same error on every factory-parent bump until this is looked at.
 
@@ -76,9 +77,10 @@ A5 (except the light version), A6, and F4–F5 (contract, OIDC login;
 ## Applications
 | App | State | Open |
 |---|---|---|
-| market-rates | Specs 0001, 0002; factory-parent 2.2.2 (Spring Boot 4.2.1, fixes CVE-2026-118028; PR #28); staging at `af5fbae` (PR #29, green in Flux 2026-12-22), prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) and Dependabot #17 wait for review. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
+| market-rates | Specs 0001, 0002; java-pipeline 0.24.3; factory-parent 2.2.2 (Spring Boot 4.2.1, fixes CVE-2026-118028; PR #28); staging at `af5fbae` (PR #29, green in Flux 2026-12-22), prod at `82b7428`, both on the laptop cluster | PR #18 (sizing: one prod replica) waits for the owner's decision. From PR #11's review: failure logs miss the asset id (criterion 11); the context test doesn't check both poll tasks |
 | market-rates-web | Spec 0001 built (PR #3): rates list and detail; web-pipeline 0.3.2 | Staging and prod at `d0153f2` (signed), green in Flux; both behind Traefik with market-rates' `/api` (`market-rates-staging.localhost`, `market-rates.localhost`), checked by the owner in a browser on 2026-12-11 |
 | demo-service | Factory test bed | — |
+| Trading system | Planned (2026-12-29): the next application; a quant trading system, crypto first. A5-light (item 8) comes first: it is the first non-banking domain | Spec to draft with `/java-pipeline:intake` |
 
 ## Owner's to-dos (not blocking)
 - If not done since F2 merged: re-apply the tag rulesets with `ci/protect-repo.sh` (factory mode, as for ADR 0036)
