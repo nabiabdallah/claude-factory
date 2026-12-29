@@ -5,6 +5,17 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.24.2] - 2026-12-28
+
+- Fixed: the diagnosis of a red CI run got no job log on its first real run (market-rates, replay of run
+  43760856473). The evidence said only "(no log)", and the diagnosis had to guess at the cause. Now:
+  - When `gh` can't fetch the log, the redirect address is asked for and the log is fetched from it without sending
+    the token to storage.
+  - When neither works, the evidence says why ("no log: …"), so the diagnosis and the owner see it.
+  - The log's error lines are kept wherever they are, not only the last 12 kB, which cleanup steps can fill.
+
+**Upgrading:** copy `.github/scripts/diagnose.sh` from the template; set `ref` to `java-pipeline-v0.24.2`.
+
 ## [0.24.1] - 2026-12-28
 
 - Security: the independent review redacts secrets from the reviewer's output before writing `review.md`, the only

@@ -95,7 +95,9 @@ case "$url" in
   */commits/*) serve "$FAKE_FX/commit-${url##*/}.json" ;;
   */actions/runs/*/jobs*) serve "$FAKE_FX/jobs-$(sed -E 's#.*/runs/([0-9]+)/jobs.*#\1#' <<<"$url").json" ;;
   */actions/runs/*) serve "$FAKE_FX/run-${url##*/}.json" ;;
-  */actions/jobs/*/logs) cat "$FAKE_FX/log-$(sed -E 's#.*/jobs/([0-9]+)/logs#\1#' <<<"$url").txt" ;;
+  */actions/jobs/*/logs)
+    [[ -z "${FAKE_LOGS_FAIL:-}" ]] || { echo "gh: HTTP 400: could not follow the redirect (https://api.github.com/...)" >&2; exit 1; }
+    cat "$FAKE_FX/log-$(sed -E 's#.*/jobs/([0-9]+)/logs#\1#' <<<"$url").txt" ;;
   */actions/workflows/*/runs*) serve "$FAKE_FX/wfruns-$(sed -E 's#.*/workflows/([0-9]+)/runs.*#\1#' <<<"$url").json" ;;
   */compare/*...main) c="$(sed -E 's#.*/compare/([0-9a-f]+)\.\.\.main#\1#' <<<"$url")"
     if [[ -f "$FAKE_FX/onmain-$c.json" ]]; then serve "$FAKE_FX/onmain-$c.json"; else echo '{"status":"ahead"}' > "$FAKE_FX/.ahead"; serve "$FAKE_FX/.ahead"; fi ;;
@@ -106,6 +108,21 @@ case "$url" in
 esac
 SH
 chmod +x "$work/bin/gh"
+
+# --- the fake curl: the API's redirect address, then the log from "storage". Records each call's arguments. --------
+cat > "$work/bin/curl" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FAKE_CURL_LOG"
+if [[ "$*" == *'%{redirect_url}'* ]]; then
+  [[ -n "${FAKE_NO_REDIRECT:-}" ]] || printf 'https://storage.example/logs/%s' "$(sed -E 's#.*/jobs/([0-9]+)/logs.*#\1#' <<<"$*")"
+  exit 0
+fi
+[[ -z "${FAKE_CURL_FAIL:-}" ]] || { echo "curl: (22) The requested URL returned error: 403" >&2; exit 22; }
+out="" url=""
+while [[ $# -gt 0 ]]; do case "$1" in -o) out="$2"; shift 2 ;; https://*) url="$1"; shift ;; *) shift ;; esac; done
+cat "$FAKE_FX/log-${url##*/}.txt" > "${out:-/dev/stdout}"
+SH
+chmod +x "$work/bin/curl"
 
 # --- the stand-in diagnosis: STANDIN_RESULT is its text; STANDIN_LIMIT makes it hit the usage limit -----------------
 cat > "$work/bin/agent" <<'SH'
@@ -120,7 +137,7 @@ chmod +x "$work/bin/agent"
 
 export PATH="$work/bin:$PATH" FAKE_FX="$fx" FAKE_LOG="$work/gh.log" FAKE_POSTED="$work/posted" \
   GITHUB_REPOSITORY=o/r GH_TOKEN=fake FACTORY_AGENT_CMD="$work/bin/agent" STANDIN_ARGS="$work/args" \
-  FACTORY_DIAGNOSE_WAIT_SECONDS=0
+  FACTORY_DIAGNOSE_WAIT_SECONDS=0 FAKE_CURL_LOG="$work/curl.log"
 unset GITHUB_OUTPUT GITHUB_STEP_SUMMARY CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY FACTORY_PAUSED ISSUE || true
 mkdir -p "$work/src"
 
@@ -204,6 +221,54 @@ step collect KIND=ci RUN_ID=43760856473 && step agent; HANDOFF="$work/state/out"
 step publish && [[ -s "$work/posted/comment-on-41.md" ]] && ! ls "$work/posted"/issue-*.md >/dev/null 2>&1 \
   && ok "CI: an open 'CI red on main' issue is reused" || bad "CI reuse: $(ls "$work/posted")"
 echo '[]' > "$fx/issues-ci-red.json"; unset HANDOFF
+
+# --- 2b. the log when gh can't follow the redirect: fetched from storage without the token, or the reason why not ----
+reset; : > "$work/curl.log"
+if step collect KIND=ci RUN_ID=43760856473 FAKE_LOGS_FAIL=1 && grep -q 'Build an OCI image index is not yet supported' "$work/state/evidence/evidence.md"; then
+  ok "gh can't fetch the log: it comes from the redirect address instead"
+else
+  bad "redirect fallback: $(grep -A3 "log" "$work/state/evidence/evidence.md" | head -8)"
+fi
+grep -q 'Authorization: Bearer' <(head -n 1 "$work/curl.log") && ! grep -q 'Authorization' <(tail -n 1 "$work/curl.log") \
+  && grep -q 'storage.example' <(tail -n 1 "$work/curl.log") \
+  && ok "the token goes to the API only, never to the log's storage" || bad "curl calls: $(cat "$work/curl.log")"
+reset
+if step collect KIND=ci RUN_ID=43760856473 FAKE_LOGS_FAIL=1 FAKE_CURL_FAIL=1 \
+  && grep -q '(no log: gh: HTTP 400: could not follow the redirect' "$work/state/evidence/evidence.md" \
+  && grep -q 'returned error: 403' "$work/state/evidence/evidence.md"; then
+  ok "no log at all: the evidence says why, from both attempts"
+else
+  bad "no-log reason: $(grep 'no log' "$work/state/evidence/evidence.md")"
+fi
+reset
+step collect KIND=ci RUN_ID=43760856473 FAKE_LOGS_FAIL=1 FAKE_NO_REDIRECT=1 && grep -q '(no log: gh: HTTP 400' "$work/state/evidence/evidence.md" \
+  && ok "no redirect address: the evidence says why" || bad "no redirect: $(grep 'no log' "$work/state/evidence/evidence.md")"
+# The error lines come first, even when the end of the log is all cleanup.
+reset; { cat "$fx/log-3.txt"; for i in $(seq 1 600); do echo "2026-11-15T20:58:30.0000000Z Post job cleanup line $i ........................"; done; } > "$fx/log-3.long"
+cp "$fx/log-3.txt" "$fx/log-3.short"; cp "$fx/log-3.long" "$fx/log-3.txt"
+step collect KIND=ci RUN_ID=43760856473 && sed -n '/Error lines:/,/the last lines:/p' "$work/state/evidence/evidence.md" | grep -q 'OCI image index is not yet supported' \
+  && ok "the error lines are kept when cleanup fills the end of the log" || bad "error lines: $(grep -A4 'Error lines' "$work/state/evidence/evidence.md")"
+# A log with no error line at all (a timeout, a cancel): the evidence still gets its tail, collect doesn't abort.
+reset; printf '%s\n' "2026-11-15T20:58:29.0Z Waiting for the runner" "2026-11-15T21:58:29.0Z The job was cancelled" > "$fx/log-3.txt"
+step collect KIND=ci RUN_ID=43760856473 && go && grep -q 'The job was cancelled' "$work/state/evidence/evidence.md" \
+  && ! grep -q 'Error lines:' "$work/state/evidence/evidence.md" \
+  && ok "a log with no error line: the tail is kept, no empty heading, collect goes on" || bad "no-match log: $(cat "$work/last")"
+# More than 40 error lines: 40 are kept, and stopping early breaks nothing.
+reset; for i in $(seq 1 500); do echo "2026-11-15T20:58:29.0Z [ERROR] line $i"; done > "$fx/log-3.txt"
+step collect KIND=ci RUN_ID=43760856473 && go && [[ "$(sed -n '/Error lines:/,/the last lines:/p' "$work/state/evidence/evidence.md" | grep -c '\[ERROR\]')" -eq 40 ]] \
+  && ok "500 error lines: 40 kept, collect goes on" || bad "many errors: $(cat "$work/last")"
+cp "$fx/log-3.short" "$fx/log-3.txt"
+# A signed storage URL in curl's error never reaches the evidence with its signature.
+cat > "$work/bin/curl-signed" <<'SH'
+#!/usr/bin/env bash
+if [[ "$*" == *'%{redirect_url}'* ]]; then printf 'https://storage.example/logs/3?sv=2025&se=2026-12-28&sig=SECRETSIGNATURE'; exit 0; fi
+echo "curl: (22) The requested URL returned error: 403 for https://storage.example/logs/3?sv=2025&sig=SECRETSIGNATURE" >&2; exit 22
+SH
+chmod +x "$work/bin/curl-signed"; cp "$work/bin/curl" "$work/bin/curl-fake"; cp "$work/bin/curl-signed" "$work/bin/curl"
+reset; step collect KIND=ci RUN_ID=43760856473 FAKE_LOGS_FAIL=1
+grep -q '(no log:' "$work/state/evidence/evidence.md" && ! grep -q 'SECRETSIGNATURE' "$work/state/evidence/evidence.md" \
+  && ok "a signed URL in curl's error loses its query string" || bad "signed URL: $(grep 'no log' "$work/state/evidence/evidence.md")"
+cp "$work/bin/curl-fake" "$work/bin/curl"
 
 # --- 3. a code defect: a draft-spec issue that starts nothing; mentions are neutralised --------------------------------
 reset
