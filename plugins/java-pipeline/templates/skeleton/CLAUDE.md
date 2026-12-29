@@ -40,9 +40,15 @@ soon as the first class lands in its layer.
   external system from `application` or `domain`.
 - Anything that changes state on retry (payments, orders, messages) takes a client-supplied idempotency key. Once callers are authenticated, the key is unique per
   (caller, key): another caller's same key is a separate request, never a replay of someone else's response.
-- Never log full account numbers, customer identifiers with amounts, or tokens.
+- Never log tokens, secrets, or personal data, and nothing the Domain rules below protect.
 - Tests first. Every use case has a unit test with in-memory fakes; no Spring context in unit tests.
   `ApplicationContextTest` boots the full context to catch wiring mistakes.
+
+## Domain rules
+The checks this product's domain needs. The agents apply each line as one of their own (claude-factory ADR 0041):
+a plan that breaks one is blocked, a change that breaks one is a MUST FIX. Start from a profile in the
+java-pipeline plugin's `profiles/` (for example `banking.md`) or write the product's own.
+- (none yet)
 
 ## Workflow
 1. Start features with `/java-pipeline:new-feature`. Every feature starts from a spec in `docs/specs/` (copy `_template.md`). No spec → draft one with `/java-pipeline:intake <idea>` and get it approved.

@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Fresh-eyes review of the current diff before it becomes a PR — correctness, security, banking-grade error handling, logging/PII. Use proactively after implementation passes `mvnw-sandboxed verify`.
+description: Fresh-eyes review of the current diff before it becomes a PR — correctness, security, error handling, logging/PII, and the project's own domain rules. Use proactively after implementation passes `mvnw-sandboxed verify`.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -20,13 +20,15 @@ Review for:
   record URLs, query strings, headers and exception messages without any log line in the change (for example
   Spring's RestClient observation, or an exception's message carrying the request URL). Check what reaches logs
   and telemetry through them, not only the change's own log statements.
-- **Money**: BigDecimal only, explicit scale/rounding, currency checked on every arithmetic op.
+- **The project's rules**: `CLAUDE.md`'s Rules and **Domain rules** sections (for example the banking profile's
+  money and account rules) and the ADRs in `docs/adr/`. A change that breaks one is a MUST FIX, as if the rule were
+  listed here.
 - **Failure handling**: timeouts on outbound calls, no swallowed exceptions, domain errors mapped to the right HTTP status, no partial state on failure.
-- **Idempotency & concurrency**: duplicate requests, concurrent debits on one account.
-- **Security**: input validation at the web boundary, no secrets in code/config, no PII or full account numbers in logs or exception messages.
-- **Caller isolation**: every read or change of a customer's data checks ownership against the caller from
+- **Idempotency & concurrency**: duplicate requests, concurrent changes to the same record.
+- **Security**: input validation at the web boundary, no secrets in code/config, no PII, or identifiers the project's rules protect, in logs or exception messages.
+- **Caller isolation**: every read or change of a caller's data checks ownership against the caller from
   the token (`Jwt#getSubject()` in the web adapter, passed in the command), never an id from the request. The
-  check runs before any other rule (no 422/409 that reveals someone else's balance or state); not-owned answers
+  check runs before any other rule (no 422/409 that reveals someone else's state); not-owned answers
   like not-found; lists filtered by caller. Is there a test with a second caller for each path, and would one
   fail if the ownership check were removed?
 - **Idempotency keys**: stored and looked up per (caller, key); a test sends the same key from two callers
@@ -41,10 +43,9 @@ Review for:
   skill, stage 5) and that concurrency tests force the overlap instead of relying on timing.
 - **Database specifics** (when persistence changed):
   - PII via driver error detail: Postgres' `Failing row contains (<id>, …)` lands in exception messages
-    unless `logServerErrorDetail=false`; any logged constraint violation can leak account ids.
-  - Silent rounding: stored amounts read into a scale-fixing type (e.g. `Money`) must not round
-    (`RoundingMode.UNNECESSARY` → error); request amounts with more decimals than the currency allows are a
-    400, not rounded.
+    unless `logServerErrorDetail=false`; any logged constraint violation can leak the row's identifiers.
+  - Silent rounding: exact numbers read into a scale-fixing type must not round (`RoundingMode.UNNECESSARY` →
+    error); input with more decimals than the type allows is a 400, not rounded.
   - Isolation: if correctness depends on an isolation level, a test must prove the use case runs at it.
   - Timeouts: `lock_timeout` (and `statement_timeout` where relevant) set; waiters can't hang forever.
 - **Scope creep**: changes unrelated to the spec.
