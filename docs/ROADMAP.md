@@ -28,10 +28,10 @@ changes only when an application hits a gap or a defect blocks one.
    rollout and every red CI run on main, posted on the issue; a code defect gets a draft spec that starts nothing
    until the owner adds `factory:spec`. Waiting on the owner: merge, then market-rates adopts it, then a replay of
    issue #22 and of CI run 43760856473 by hand. Phase 2 (metrics with a baseline) needs an always-on host or a way
-   to get metrics out of the cluster: a plan file first. The independent review gets the same secret redaction
-   in #98 (java-pipeline 0.23.10). **Open, needs a plan:** the build runners (`factory-run.sh`, `factory-step.sh`)
-   run an agent with every tool and the Claude credential, on issue text, and publish its commits and report. They
-   need a secret scan of the agent's output in the gate job (ADR 0039, Consequences).
+   to get metrics out of the cluster: a plan file first. The independent review redacts secrets too (java-pipeline 0.24.1). **Build runners** ([plan](plans/gate-secret-scan.md),
+   ADR 0040, java-pipeline 0.24.3, web-pipeline 0.3.3): the gate of `factory-run.sh` and `factory-step.sh` refuses
+   to publish anything shaped like a secret. Waiting on the owner: merge, then market-rates copies `factory-run.sh`.
+   Phase 2 (the credential out of the agent's shell) needs its own plan.
 3. **Fewer owner interventions** (the owner's next goal, 2026-12-11): a review that day proposed one approval per goal,
    continuous staging deploys with an in-cluster deploy check, a read-only cluster view for sessions, Flux reporting
    through the App, an approved spec's build merging itself, and automatic upgrade PRs after plugin releases.
