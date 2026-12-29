@@ -65,6 +65,7 @@ case "$SCENARIO" in
   leak-message) echo x > docs/new.md; g add docs/new.md; g commit -qm "docs: x ghs_$(printf 'A%.0s' {1..36})"; report ;;
   leak-report) echo x > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report; echo "-----BEGIN RSA PRIVATE KEY-----" >> "$FACTORY_REPORT" ;;
   leak-value)  echo "the token is $LEAK_VALUE" > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report ;;
+  leak-plusplus) echo "++ sk-ant-api03-$(printf 'Q%.0s' {1..30})" > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report ;;
   lookalike)   echo 'Keys look like sk-ant-..., tokens like ghp_xxx; the workflow sets GH_TOKEN.' > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report ;;
   no-report)   echo x > docs/new.md; g add docs/new.md; g commit -qm "docs: x" ;;
   no-commit)   report ;;
@@ -245,7 +246,7 @@ done
 awk '/^  publish:/{on=1} on' "$wf" | grep -q 'RUNNER_TEMP/factory-step.sh' && bad "publish job uses a kept runner" || ok "publish job runs only its own checkout's runner"
 
 # --- secrets (ADR 0040): refused, named by kind and place, never repeated
-for sc in leak-file:"an Anthropic key in the change" leak-message:"a GitHub token in a commit message" leak-report:"a private key in the report"; do
+for sc in leak-file:"an Anthropic key in the change" leak-message:"a GitHub token in a commit message" leak-report:"a private key in the report" leak-plusplus:"an Anthropic key in the change"; do
   fresh; run_a resolve; SCENARIO="${sc%%:*}" run_a agent; run_a pack
   expect_fail "gate refuses a secret: ${sc%%:*}" "${sc#*:}" run_p gate
   grep -qE 'QQQQ|AAAA' "$work/out" "$SP/failure" 2>/dev/null && bad "(${sc%%:*}: the refusal repeats the secret)" || ok "(${sc%%:*}: the secret is not repeated)"

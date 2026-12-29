@@ -8,7 +8,8 @@ Decisions are in `docs/factory-adr/`.
 ## [0.24.3] - 2026-12-29
 
 - Security: a build run refuses to publish anything shaped like a secret (claude-factory ADR 0040). The gate scans
-  the lines the change adds (binary files too), its commit messages and the report. It looks for Anthropic keys,
+  the lines the change adds (binary files too), the file names, the commit messages and authors, and the report;
+  if the scan can't run, the run is refused. It looks for Anthropic keys,
   GitHub tokens, private keys, AWS access keys, and the exact values of the credentials the job holds. On a finding
   nothing is pushed or posted, and the failure names the kind and the place, never the value. The agent runs with
   the Claude credential in reach, on issue text, so a prompt injection could have had it committed. Nothing is

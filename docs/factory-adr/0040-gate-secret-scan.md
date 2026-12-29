@@ -14,7 +14,9 @@ input, a secret in reach, and a way out. The review and the diagnosis rewrite th
 
 ## Decision
 - The gate of both runners (`factory-run.sh` for services, `factory-step.sh` for the factory) scans what would be
-  published: the lines the change adds, binary files included; the commit messages; the report.
+  published: the lines the change adds, binary files included; the file names; the commit messages and their
+  authors; the report. It reads the diff by structure, so an added line that starts with `++` is not taken for a
+  file header. It fails closed: if the scan can't run, the run is refused.
 - It looks for Anthropic keys, GitHub tokens (classic and fine-grained), private keys and AWS access keys, and for
   the exact values of `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `GH_TOKEN` and `GITHUB_TOKEN` (16 characters or
   more) when the job holds them.
