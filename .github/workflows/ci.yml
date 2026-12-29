@@ -12,6 +12,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Maven Central answers HTTP 429 (too many requests) now and then, and the default 3 retries from 5 s weren't
+# enough (runs 48785348000, 48951966353 on main). 8 retries from 10 s, growing each time; Maven reads MAVEN_ARGS
+# on every call, through ./mvnw too. Properties: maven.apache.org/resolver/configuration.html.
+env:
+  MAVEN_ARGS: -Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.interval=10000
+
 # The jobs run side by side (factory ADR 0031). Only two carry a `name:`, the two status checks the `main` ruleset
 # requires (ci/protect-repo.sh): `template`, which waits for all the others and gives the verdict, and `manifests`.
 # A pull request that changes only docs/ or root Markdown skips the build jobs; a push to main never does.

@@ -26,6 +26,12 @@ updates:
       maven-minor-and-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    # The Postgres major is a decision, not a bump: add-postgres's tests pin it (PostgresSetupTest checks "18."),
+    # so every new major fails CI (#63, closed 2026-12-29). Move to the next major on purpose, binaries and test
+    # together.
+    ignore:
+      - dependency-name: "io.zonky.test.postgres:embedded-postgres-binaries-bom"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directories:
