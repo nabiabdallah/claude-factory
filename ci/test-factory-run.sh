@@ -106,6 +106,8 @@ case "$SCENARIO" in
   # An added line starting with "++" looks like a file header in the diff; a file name; the commit's author.
   leak-plusplus) mkdir -p src/main/resources; echo "++ sk-ant-api03-$(printf 'Q%.0s' {1..30})" > src/main/resources/notes.txt ;;
   leak-filename) mkdir -p src/main/resources; echo x > "src/main/resources/ghp_$(printf 'A%.0s' {1..36}).txt" ;;
+  leak-removed) mkdir -p src/main/resources; echo "ghs_$(printf 'A%.0s' {1..36})" > src/main/resources/t.txt
+                git add -A; g commit -qm "add"; git rm -q src/main/resources/t.txt ;;
   leak-author) who="AKIA$(printf 'Z%.0s' {1..16})" ;;
   # Look-alikes that are not secrets: a prefix in prose, a placeholder, the word token.
   lookalike) mkdir -p src/main/java/demo; echo '// keys look like sk-ant-..., tokens like ghp_xxx; set GH_TOKEN' > src/main/java/demo/Note.java ;;
@@ -259,7 +261,7 @@ for s in crash no-commit no-report leftovers architecture-test workflow settings
   fresh; SCENARIO="$s"; expect fail "gate refuses: $s" $TO_GATE
 done
 # Secrets: refused by the gate, and the refusal names the kind and where, never the secret (ADR 0040).
-for s in leak-file leak-binary leak-message leak-report leak-key leak-plusplus leak-filename leak-author; do
+for s in leak-file leak-binary leak-message leak-report leak-key leak-plusplus leak-filename leak-author leak-removed; do
   fresh; SCENARIO="$s"; expect fail "gate refuses a secret: $s" $TO_GATE
   check "($s: refused for the secret, without repeating it)" bash -c \
     "grep -q 'something shaped like a secret, not published' '$work/state-q/failure' && ! grep -qE 'QQQQ|AAAA|ZZZZ|BBBB|-----BEGIN' '$work/state-q/failure'"

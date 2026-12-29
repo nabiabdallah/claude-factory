@@ -14,7 +14,8 @@ input, a secret in reach, and a way out. The review and the diagnosis rewrite th
 
 ## Decision
 - The gate of both runners (`factory-run.sh` for services, `factory-step.sh` for the factory) scans what would be
-  published: the lines the change adds, binary files included; the file names; the commit messages and their
+  published: the lines the change adds, in any of its commits (a secret added and removed again is still in the
+  pushed history), binary files included; the file names; the commit messages and their
   authors; the report. It reads the diff by structure, so an added line that starts with `++` is not taken for a
   file header. It fails closed: if the scan can't run, the run is refused.
 - It looks for Anthropic keys, GitHub tokens (classic and fine-grained), private keys and AWS access keys, and for
@@ -27,7 +28,8 @@ input, a secret in reach, and a way out. The review and the diagnosis rewrite th
 ## Consequences
 - A run that must commit a credential-shaped test fixture is refused. Fixtures use values that don't match (as
   the tests here do), or the owner commits them.
-- Patterns miss secrets of other shapes and encodings (base64, split strings). The scan stops the plain leak, which is
+- Patterns miss secrets of other shapes (Slack, Stripe, npm and cloud tokens) and encodings (base64, split
+  strings), and the exact-value check knows only the four credentials named above. The scan stops the plain leak, which is
   what a prompt injection would most likely ask for. It is not a sandbox.
 - Phase 2, with its own plan: the credential leaves the agent's shell ("decouple the brain from the hands"), so the
   agent can't read it at all. The scan stays as a second layer.
