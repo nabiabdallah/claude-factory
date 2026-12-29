@@ -4,6 +4,18 @@ All notable changes to the web-pipeline plugin. Format: [Keep a Changelog](https
 versions follow [Semantic Versioning](https://semver.org/). Each release is tagged `web-pipeline-vX.Y.Z` (factory
 ADR 0015).
 
+## [0.3.3] - 2026-12-29
+
+- Security: a build run refuses to publish anything shaped like a secret (claude-factory ADR 0040). The gate scans
+  the lines the change adds (binary files too), the file names, the commit messages and authors, and the report;
+  if the scan can't run, the run is refused. It looks for Anthropic keys,
+  GitHub tokens, private keys, AWS access keys, and the exact values of the credentials the job holds. On a finding
+  nothing is pushed or posted, and the failure names the kind and the place, never the value. The agent runs with
+  the Claude credential in reach, on issue text, so a prompt injection could have had it committed. Nothing is
+  known to have leaked.
+
+**Upgrading:** copy `.github/scripts/factory-run.sh` from the template; set `ref` to `web-pipeline-v0.3.3`.
+
 ## [0.3.2] - 2026-12-11
 
 - Fixed: CI signs the image and attests its SBOM up to five times over about 8 minutes. Sigstore's public log fails

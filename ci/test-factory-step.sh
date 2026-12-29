@@ -60,6 +60,13 @@ case "$SCENARIO" in
   template-wf) mkdir -p plugins/x/templates/y/.github/workflows; echo a > plugins/x/templates/y/.github/workflows/a.yml
                g add plugins; g commit -qm "ci: template"; report ;;
   delete-test) g rm -q ci/test-something.sh; g commit -qm "drop test"; report ;;
+  # Secrets in what the step would publish (ADR 0040), and look-alikes that are not secrets.
+  leak-file)   echo "key: sk-ant-oat01-$(printf 'Q%.0s' {1..40})" > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report ;;
+  leak-message) echo x > docs/new.md; g add docs/new.md; g commit -qm "docs: x ghs_$(printf 'A%.0s' {1..36})"; report ;;
+  leak-report) echo x > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report; echo "-----BEGIN RSA PRIVATE KEY-----" >> "$FACTORY_REPORT" ;;
+  leak-value)  echo "the token is $LEAK_VALUE" > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report ;;
+  leak-plusplus) echo "++ sk-ant-api03-$(printf 'Q%.0s' {1..30})" > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report ;;
+  lookalike)   echo 'Keys look like sk-ant-..., tokens like ghp_xxx; the workflow sets GH_TOKEN.' > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; report ;;
   no-report)   echo x > docs/new.md; g add docs/new.md; g commit -qm "docs: x" ;;
   no-commit)   report ;;
   leftovers)   echo x > docs/new.md; g add docs/new.md; g commit -qm "docs: x"; echo z > stray.txt; report ;;
@@ -101,7 +108,7 @@ run_k() { (cd "$A" && FACTORY_STATE="$SA" bash "$SA.runner.sh" "$@") >"$work/out
 run_p() {
   [[ -d "$P" ]] || git clone -q "$work/remote.git" "$P"
   (cd "$P" && git checkout -q "$(cat "$SA/base")" && STEP="$(cat "$SA/step")" BRANCH="$(cat "$SA/branch")" \
-    BASE="$(cat "$SA/base")" FACTORY_HANDOFF="$SA" FACTORY_STATE="$SP" GH_TOKEN=t FACTORY_PUSH_URL="$work/remote.git" \
+    BASE="$(cat "$SA/base")" FACTORY_HANDOFF="$SA" FACTORY_STATE="$SP" GH_TOKEN="${TEST_GH_TOKEN:-t}" FACTORY_PUSH_URL="$work/remote.git" \
     .github/scripts/factory-step.sh "$@") >"$work/out" 2>&1
 }
 expect_ok() { if "${@:2}"; then ok "$1"; else bad "$1: $(tail -n 3 "$work/out")"; fi; }
@@ -237,6 +244,18 @@ for ph in agent pack failed; do
     && ok "agent job runs '$ph' from the kept runner" || bad "agent job runs '$ph' from the checkout"
 done
 awk '/^  publish:/{on=1} on' "$wf" | grep -q 'RUNNER_TEMP/factory-step.sh' && bad "publish job uses a kept runner" || ok "publish job runs only its own checkout's runner"
+
+# --- secrets (ADR 0040): refused, named by kind and place, never repeated
+for sc in leak-file:"an Anthropic key in the change" leak-message:"a GitHub token in a commit message" leak-report:"a private key in the report" leak-plusplus:"an Anthropic key in the change"; do
+  fresh; run_a resolve; SCENARIO="${sc%%:*}" run_a agent; run_a pack
+  expect_fail "gate refuses a secret: ${sc%%:*}" "${sc#*:}" run_p gate
+  grep -qE 'QQQQ|AAAA' "$work/out" "$SP/failure" 2>/dev/null && bad "(${sc%%:*}: the refusal repeats the secret)" || ok "(${sc%%:*}: the secret is not repeated)"
+done
+fresh; run_a resolve; LEAK_VALUE=plainvalue0123456789xyz SCENARIO=leak-value run_a agent; run_a pack
+TEST_GH_TOKEN=plainvalue0123456789xyz expect_fail "gate refuses the publish token's own value" "the value of GH_TOKEN" run_p gate
+grep -q plainvalue "$work/out" && bad "(the refusal repeats the token)" || ok "(the token is not repeated)"
+fresh; run_a resolve; SCENARIO=lookalike run_a agent; run_a pack
+expect_ok "gate passes look-alikes that are not secrets" run_p gate
 
 fresh; run_a resolve; SCENARIO=ok run_a agent; run_a pack; rm "$SA/report.md"
 expect_fail "gate refuses a hand-over without a report" "no bundle or no report" run_p gate

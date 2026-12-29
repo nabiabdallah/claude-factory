@@ -31,6 +31,43 @@ die() { echo "factory-step: $*" >&2; echo "$*" > "$state/failure"; exit 1; }
 need() { local v; for v in "$@"; do [[ -n "${!v:-}" ]] || die "$v is not set"; done; }
 saved() { [[ -s "$state/$1" ]] || die "no '$1' from an earlier phase (run the phases in order)"; cat "$state/$1"; }
 output() { [[ -z "${GITHUB_OUTPUT:-}" ]] || echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+# secret_findings <base> <head> [report...]: one line per kind of secret found in what a run would publish: the
+# lines it adds in any of its commits (binary files as text), the file names, the commit messages and authors, the report. The agent ran
+# with the Claude credential in reach of a shell (ADR 0040): nothing shaped like a key or token is
+# published, and no finding ever repeats the secret. Also the exact values of the credentials this job holds.
+# Best effort: an encoded or split secret passes. It fails closed: if the scan can't run, that is a finding.
+secret_findings() {
+  local base="$1" head="$2" i v val f tmp; shift 2
+  local -a kinds=("an Anthropic key" "a GitHub token" "a GitHub token" "a private key" "an AWS access key")
+  local -a res=('sk-ant-[a-z0-9]{2,10}-[A-Za-z0-9_-]{20,}' '(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}'
+                'github_pat_[A-Za-z0-9_]{50,}' '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' 'AKIA[0-9A-Z]{16}')
+  # Outside the run's state, which is handed between jobs: these files may hold the secret.
+  tmp="$(mktemp -d)" || { echo "the secret scan could not run"; return 0; }
+  # In a hunk every line starts with + - space or \, so "diff --git" starts a file's headers and "@@" ends them:
+  # an added line whose content starts with "++" is still scanned.
+  # Each commit's own diff too: a secret added and removed again is gone from the net diff, not from the history.
+  if ! git diff --text --unified=0 --no-color "$base..$head" > "$tmp/diff" \
+     || ! git log --text --unified=0 --no-color -p --diff-merges=first-parent --format= "$base..$head" >> "$tmp/diff" \
+     || ! git diff --name-only -z "$base..$head" | tr '\0' '\n' > "$tmp/names" \
+     || ! git log --no-color --format='%an %ae %cn %ce%n%B' "$base..$head" > "$tmp/messages"; then
+    rm -rf "$tmp"; echo "the secret scan could not run"; return 0
+  fi
+  awk '/^diff --git /{h=1; next} /^@@ /{h=0; next} !h && /^\+/' "$tmp/diff" > "$tmp/added"
+  cat "$tmp/names" >> "$tmp/added"
+  : > "$tmp/report"; for f in "$@"; do if [[ -f "$f" ]]; then cat "$f" >> "$tmp/report"; fi; done
+  {
+    for i in "${!res[@]}"; do
+      if grep -aqE -- "${res[$i]}" "$tmp/added"; then echo "${kinds[$i]} in the change"; fi
+      if grep -aqE -- "${res[$i]}" "$tmp/messages"; then echo "${kinds[$i]} in a commit message"; fi
+      if grep -aqE -- "${res[$i]}" "$tmp/report"; then echo "${kinds[$i]} in the report"; fi
+    done
+    for v in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY GH_TOKEN GITHUB_TOKEN; do
+      val="${!v:-}"; (( ${#val} >= 16 )) || continue
+      if grep -aqF -- "$val" "$tmp/added" "$tmp/messages" "$tmp/report"; then echo "the value of $v"; fi
+    done
+  } | sort -u
+  rm -rf "$tmp"
+}
 
 # Files whose change makes the PR risk:high (ADR 0020): CI and workflows (the factory's and the templates'), the
 # guardrails and the App, the rules agents follow, and the ADRs that set those rules (0017, 0020-0024, 0026).
@@ -169,6 +206,8 @@ case "$phase" in
     commits="$(git rev-list --count "$BASE..$BRANCH")"
     [[ "$commits" -gt 0 ]] || die "no commits on $BRANCH"
     (( $(wc -c < "$report") <= 60000 )) || die "the report is over 60000 bytes"
+    findings="$(secret_findings "$BASE" "$BRANCH" "$report")" || findings="the secret scan could not run"
+    [[ -z "$findings" ]] || die "something shaped like a secret, not published: $(tr '\n' ';' <<<"$findings" | sed 's/;$//') (ADR 0040)"
 
     deleted="$(git diff --diff-filter=D --name-only "$BASE..$BRANCH" -- 'ci/test-*' || true)"
     [[ -z "$deleted" ]] || die "deleted tests: $(tr '\n' ' ' <<<"$deleted")"

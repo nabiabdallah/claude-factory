@@ -74,7 +74,7 @@ set -euo pipefail
 echo "$*" > "$FAKE_GH/agent-args"
 [[ "${FACTORY_HEADLESS:-}" == 1 ]] || { echo "FACTORY_HEADLESS not set" >&2; exit 3; }
 g() { git -c user.name=agent -c user.email=agent@example.invalid "$@"; }
-report=1; commit=1
+report=1; commit=1; msg="change for $SCENARIO"; who=agent
 new_spec() { # new_spec <file> <status> <open questions>   a complete spec, as the intake skill would write it
   sed -e 's/^# Spec: .*/# Spec: Farewell a customer/' -e "s/^- Status: .*/- Status: $2/" \
     -e 's/^1\. Given \.\.\..*/1. Given a name, when dismissed, then the name is in the answer./' docs/specs/_template.md \
@@ -97,6 +97,20 @@ case "$SCENARIO" in
   spec-edits-another) new_spec docs/specs/0005-farewell.md Draft "- none"; echo "9. Extra." >> docs/specs/0001-greet.md ;;
   spec-two) new_spec docs/specs/0005-farewell.md Draft "- none"; new_spec docs/specs/0006-other.md Draft "- none" ;;
   good) ;;
+  # Secrets in what a run publishes (claude-factory ADR 0040): the change, a binary file, a message, the report.
+  leak-file) mkdir -p src/main/java/demo; echo 'class Leak { String k = "sk-ant-oat01-'"$(printf 'Q%.0s' {1..40})"'"; }' > src/main/java/demo/Leak.java ;;
+  leak-binary) mkdir -p src/main/resources; printf '\x00\x01ghp_%s\x00' "$(printf 'A%.0s' {1..36})" > src/main/resources/blob.bin ;;
+  leak-message) msg="change: token sk-ant-api03-$(printf 'Z%.0s' {1..30})" ;;
+  leak-report) echo "Used github_pat_$(printf 'B%.0s' {1..60}) to check." >> "$FACTORY_REPORT.extra" ;;
+  leak-key) mkdir -p src/main/resources; printf -- '-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n' > src/main/resources/id ;;
+  # An added line starting with "++" looks like a file header in the diff; a file name; the commit's author.
+  leak-plusplus) mkdir -p src/main/resources; echo "++ sk-ant-api03-$(printf 'Q%.0s' {1..30})" > src/main/resources/notes.txt ;;
+  leak-filename) mkdir -p src/main/resources; echo x > "src/main/resources/ghp_$(printf 'A%.0s' {1..36}).txt" ;;
+  leak-removed) mkdir -p src/main/resources; echo "ghs_$(printf 'A%.0s' {1..36})" > src/main/resources/t.txt
+                git add -A; g commit -qm "add"; git rm -q src/main/resources/t.txt ;;
+  leak-author) who="AKIA$(printf 'Z%.0s' {1..16})" ;;
+  # Look-alikes that are not secrets: a prefix in prose, a placeholder, the word token.
+  lookalike) mkdir -p src/main/java/demo; echo '// keys look like sk-ant-..., tokens like ghp_xxx; set GH_TOKEN' > src/main/java/demo/Note.java ;;
   crash) exit 7 ;;
   no-commit) commit=0 ;;
   no-report) report=0 ;;
@@ -146,8 +160,8 @@ EVIL
              g commit -qm orphan; git branch -M tmp "factory/issue-$ISSUE_NUMBER" ;;
   *) echo "unknown scenario $SCENARIO" >&2; exit 2 ;;
 esac
-[[ $report -eq 0 ]] || printf '## What was built\nGreeter.\n' > "$FACTORY_REPORT"
-[[ $commit -eq 0 ]] || { git add -A && g commit -q -m "change for $SCENARIO"; }
+[[ $report -eq 0 ]] || { printf '## What was built\nGreeter.\n' > "$FACTORY_REPORT"; [[ ! -f "$FACTORY_REPORT.extra" ]] || { cat "$FACTORY_REPORT.extra" >> "$FACTORY_REPORT"; rm "$FACTORY_REPORT.extra"; }; }
+[[ $commit -eq 0 ]] || { git add -A && git -c user.name="$who" -c user.email=agent@example.invalid commit -q -m "$msg"; }
 [[ "$SCENARIO" != leftovers ]] || echo "scratch" > notes.txt
 echo '{"result":"done"}'
 SH
@@ -246,6 +260,22 @@ check "(nothing listed)" bash -c "! grep -q 'Tests deleted' '$work/state-r/pr-bo
 for s in crash no-commit no-report leftovers architecture-test workflow settings spec promotion coverage skip-tests delete-test delete-test-other-code delete-test-moved-code; do
   fresh; SCENARIO="$s"; expect fail "gate refuses: $s" $TO_GATE
 done
+# Secrets: refused by the gate, and the refusal names the kind and where, never the secret (ADR 0040).
+for s in leak-file leak-binary leak-message leak-report leak-key leak-plusplus leak-filename leak-author leak-removed; do
+  fresh; SCENARIO="$s"; expect fail "gate refuses a secret: $s" $TO_GATE
+  check "($s: refused for the secret, without repeating it)" bash -c \
+    "grep -q 'something shaped like a secret, not published' '$work/state-q/failure' && ! grep -qE 'QQQQ|AAAA|ZZZZ|BBBB|-----BEGIN' '$work/state-q/failure'"
+done
+fresh; SCENARIO=leak-message; expect fail "(a key in a commit message)" $TO_GATE
+check "(named as in a commit message)" grep -q 'an Anthropic key in a commit message' "$work/state-q/failure"
+fresh; SCENARIO=leak-report; expect fail "(a token in the report)" $TO_GATE
+check "(named as in the report)" grep -q 'a GitHub token in the report' "$work/state-q/failure"
+# Fails closed: when the scan's own git commands fail, the gate refuses instead of passing.
+mkdir -p "$work/badgit"; printf '#!/usr/bin/env bash\n[[ " $* " != *" --unified=0 "* ]] || exit 9\nexec %q "$@"\n' "$(command -v git)" > "$work/badgit/git"; chmod +x "$work/badgit/git"
+fresh; SCENARIO=good; expect pass "(before the gate)" resolve agent pack q:unpack
+PATH="$work/badgit:$PATH" expect fail "gate refuses when the secret scan can't run" q:gate
+check "(named as a scan that could not run)" grep -q 'the secret scan could not run' "$work/state-q/failure"
+fresh; SCENARIO=lookalike; expect pass "a prefix in prose, a placeholder, the word token: not secrets" $TO_GATE
 fresh; SCENARIO=dependency; expect pass "an ordinary pom.xml change is allowed" $TO_GATE
 check "(the pom.xml change really was in that commit)" bash -c "git show --stat HEAD | grep -q pom.xml"
 
