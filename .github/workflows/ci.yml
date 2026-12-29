@@ -116,6 +116,11 @@ jobs:
 
       # Diagnoses of what went red on main (factory ADR 0039), in both templates: the evidence (issue #22 and a red
       # CI run, replayed), read-only tools, once per failure, the daily cap, the draft spec that starts nothing.
+      # kubeconform reads the Kubernetes schemas ci-tools.sh fetched once, not one download per check (CI kept
+      # failing on raw.githubusercontent.com): validated with the network blocked; other kinds still download.
+      - name: ci-tools.sh kubeconform validates offline
+        run: ci/test-ci-tools-kubeconform.sh
+
       - name: Service diagnoses, both templates (fake gh, stand-in diagnosis)
         run: |
           ci/test-service-diagnose.sh plugins/java-pipeline/templates/skeleton
