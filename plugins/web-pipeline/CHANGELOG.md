@@ -4,6 +4,15 @@ All notable changes to the web-pipeline plugin. Format: [Keep a Changelog](https
 versions follow [Semantic Versioning](https://semver.org/). Each release is tagged `web-pipeline-vX.Y.Z` (factory
 ADR 0015).
 
+## [0.3.4] - 2026-12-30
+
+- Fixed: an unattended build could end with "the agent committed nothing" while a subagent was still working. Claude
+  Code stops background subagents 10 minutes after the main agent's last turn and drops their work; post-studio's
+  first build lost its test-writer that way. The runner now waits up to an hour
+  (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`); the job's 120-minute timeout still applies.
+
+**Upgrading:** copy `.github/scripts/factory-run.sh` from the template; set `ref` to `web-pipeline-v0.3.4`.
+
 ## [0.3.3] - 2026-12-29
 
 - Security: a build run refuses to publish anything shaped like a secret (claude-factory ADR 0040). The gate scans

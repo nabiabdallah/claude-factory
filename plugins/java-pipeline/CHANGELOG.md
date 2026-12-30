@@ -5,6 +5,15 @@ All notable changes to the plugin, newest first ([Keep a Changelog](https://keep
 Each version is tagged `java-pipeline-vX.Y.Z`; projects pin the tag in `.claude/settings.json` (`ref`).
 Decisions are in `docs/factory-adr/`.
 
+## [0.25.1] - 2026-12-30
+
+- Fixed: an unattended build could end with "the agent committed nothing" while a subagent was still working. Claude
+  Code stops background subagents 10 minutes after the main agent's last turn and drops their work; post-studio's
+  first build lost its test-writer that way. The runner now waits up to an hour
+  (`CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS`); the job's 120-minute timeout still applies.
+
+**Upgrading:** copy `.github/scripts/factory-run.sh` from the template; set `ref` to `java-pipeline-v0.25.1`.
+
 ## [0.25.0] - 2026-12-29
 
 - Changed: the agents carry no domain (claude-factory ADR 0041). `architect-reviewer`, `code-reviewer` and

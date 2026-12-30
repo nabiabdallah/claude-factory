@@ -250,7 +250,11 @@ case "$phase" in
     # No person can answer a permission prompt, so nothing asks. What limits the agent instead: it holds no
     # token that can write to GitHub, and the gate phase refuses changes to protected files.
     set +e
-    "${FACTORY_AGENT_CMD:-claude}" --print "$prompt" \
+    # Subagents may run in the background. Claude Code stops them 10 minutes after the main agent's last turn and drops
+    # their work (post-studio run 52717966876: the test-writer, so "the agent committed nothing"). Wait up to an hour;
+    # the job's own timeout still ends a run that hangs.
+    CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-3600000}" \
+      "${FACTORY_AGENT_CMD:-claude}" --print "$prompt" \
       --plugin-dir "$plugin" \
       --permission-mode "${FACTORY_PERMISSION_MODE:-bypassPermissions}" \
       --max-budget-usd "${FACTORY_MAX_BUDGET_USD:-25}" \

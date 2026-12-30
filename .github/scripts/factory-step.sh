@@ -165,7 +165,11 @@ case "$phase" in
     # Nobody can answer a permission prompt. The limits are elsewhere: this job holds no GitHub token, the
     # publish job runs only trusted code on the agent's commits, and a PR merges only on green checks.
     set +e
-    "${FACTORY_AGENT_CMD:-claude}" --print "$prompt" \
+    # Subagents may run in the background. Claude Code stops them 10 minutes after the main agent's last turn and drops
+    # their work (post-studio run 52717966876: the test-writer, so "the agent committed nothing"). Wait up to an hour;
+    # the job's own timeout still ends a run that hangs.
+    CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-3600000}" \
+      "${FACTORY_AGENT_CMD:-claude}" --print "$prompt" \
       --permission-mode "${FACTORY_PERMISSION_MODE:-bypassPermissions}" \
       --max-budget-usd "${FACTORY_MAX_BUDGET_USD:-25}" \
       --output-format json > "$state/agent.json"
