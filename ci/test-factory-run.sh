@@ -72,6 +72,7 @@ cat > "$work/bin/agent" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 echo "$*" > "$FAKE_GH/agent-args"
+echo "${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-unset}" > "$FAKE_GH/agent-bg-wait"
 [[ "${FACTORY_HEADLESS:-}" == 1 ]] || { echo "FACTORY_HEADLESS not set" >&2; exit 3; }
 g() { git -c user.name=agent -c user.email=agent@example.invalid "$@"; }
 report=1; commit=1; msg="change for $SCENARIO"; who=agent
@@ -246,6 +247,8 @@ expect fail "a project that doesn't pin the plugin release is refused" resolve
 fresh; expect pass "a committed change with a report and a green build passes the gate" $TO_GATE
 check "the agent got the skill, the spec, the plugin directory and a budget" \
   grep -qE '/java-pipeline:new-feature .*docs/specs/0001-greet\.md.* --plugin-dir .* --max-budget-usd 25' "$FAKE_GH/agent-args"
+check "background subagents get an hour, not 10 minutes, before the CLI drops their work" \
+  grep -qx 3600000 "$FAKE_GH/agent-bg-wait"
 check "the change is on the issue's branch" test "$(git rev-parse --abbrev-ref HEAD)" = factory/issue-5
 fresh; FACTORY_VERIFY_CMD=false; expect fail "a red build fails the run" $TO_GATE
 fresh; unset FACTORY_AGENT_CMD; PATH="$work/bin:/usr/bin:/bin" expect fail "no Claude credential stops the run before the agent" resolve agent
