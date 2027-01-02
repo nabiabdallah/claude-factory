@@ -3,6 +3,8 @@
 Personal software factory: a Claude Code plugin marketplace whose plugins implement an
 agentic coding pipeline, plus the templates that new projects are created from.
 
+Public to read, not to reuse: see [License](#license).
+
 New here? [docs/ONBOARDING.md](docs/ONBOARDING.md) goes from an empty machine to a deployed change.
 Status and next steps: [docs/ROADMAP.md](docs/ROADMAP.md). Changes: [java-pipeline](plugins/java-pipeline/CHANGELOG.md),
 [web-pipeline](plugins/web-pipeline/CHANGELOG.md), [factory-parent](parents/factory-parent/CHANGELOG.md).
@@ -163,3 +165,9 @@ claude --plugin-dir ~/dev/factory/claude-factory/plugins/java-pipeline   # try w
 ```
 
 Record factory-level decisions in `docs/factory-adr/`.
+
+## License
+
+Copyright © 2026 Noel Abi Abdallah. All rights reserved. The code is public so it can be read, not reused
+(ADR 0016). Beyond what GitHub's terms allow, such as viewing it and forking it on GitHub, don't use, copy, modify or
+distribute it without my written permission. To ask, open an issue. Third-party files keep their own licenses.
